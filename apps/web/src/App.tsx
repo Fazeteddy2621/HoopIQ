@@ -17,6 +17,9 @@ import { useSyncEngine } from './lib/sync.ts';
 import { StatsPage } from './pages/StatsPage.tsx';
 import { NotesPage } from './pages/NotesPage.tsx';
 import { MorePage } from './pages/MorePage.tsx';
+import { HoopIQPage, UploadPage, ProcessingPage } from './pages/HoopIQPages.tsx';
+import { VideoPage } from './pages/VideoPage.tsx';
+import { UploadProvider } from './lib/uploads.tsx';
 import { SeasonReportPage, PlayerReportPage, GameReportPage } from './pages/ReportPages.tsx';
 
 const Boot = () => <div className="boot" aria-label="Loading"><LogoMark size={56} /></div>;
@@ -46,6 +49,10 @@ function TeamGate() {
         <Route path="stats" element={<StatsPage />} />
         <Route path="notes" element={<NotesPage />} />
         <Route path="more" element={<MorePage />} />
+        <Route path="hoopiq" element={<HoopIQPage />} />
+        <Route path="hoopiq/upload" element={<UploadPage />} />
+        <Route path="hoopiq/processing" element={<ProcessingPage />} />
+        <Route path="hoopiq/videos/:id" element={<VideoPage />} />
         <Route path="*" element={<div className="page empty"><h3>Page not found</h3><Link to="/">Go to dashboard</Link></div>} />
       </Route>
     </Routes>
@@ -57,5 +64,6 @@ export function App() {
   useSyncEngine(!!user);
   if (loading) return <Boot />;
   if (!user) return <AuthPage />;
-  return <TeamProvider key={user.id}><TeamGate /></TeamProvider>;
+  // Uploads live above the routes so they continue while the coach navigates.
+  return <TeamProvider key={user.id}><UploadProvider><TeamGate /></UploadProvider></TeamProvider>;
 }

@@ -80,10 +80,17 @@ async function latestJobs(db: DB, ids: string[]) {
   return m;
 }
 
-async function uploadedParts(db: DB, videoId: string) {
-  const rows = await db.select({ n: videoUploadParts.partNumber }).from(videoUploadParts)
-    .where(eq(videoUploadParts.videoId, videoId)).orderBy(asc(videoUploadParts.partNumber));
-  return rows.map((r) => r.n);
+/**
+ * Resume state. `firstPartSha256` lets a client check that a re-selected file really is the one
+ * being uploaded (same name and size is not proof) before it sends the remaining parts.
+ */
+async function uploadInfo(db: DB, v: typeof videos.$inferSelect) {
+  const rows = await db.select({ n: videoUploadParts.partNumber, sha: videoUploadParts.sha256 }).from(videoUploadParts)
+    .where(eq(videoUploadParts.videoId, v.id)).orderBy(asc(videoUploadParts.partNumber));
+  return {
+    partSize: v.partSize, partCount: v.partCount, uploadedParts: rows.map((r) => r.n),
+    firstPartSha256: rows.find((r) => r.n === 1)?.sha ?? null,
+  };
 }
 
 /** Strip storage keys from API output: clients only ever use the authorized endpoints. */
@@ -168,7 +175,7 @@ export default async function videoRoutes(app: FastifyInstance, { db, config, st
           eq(videos.sizeBytes, b.size), eq(videos.fileLastModified, b.lastModified)),
       });
       if (existing) {
-        return reply.code(200).send({ video: publicVideo(existing), upload: { partSize: existing.partSize, partCount: existing.partCount, uploadedParts: await uploadedParts(db, existing.id) }, resumed: true });
+        return reply.code(200).send({ video: publicVideo(existing), upload: await uploadInfo(db, existing), resumed: true });
       }
     }
     if (b.size > config.maxVideoBytes) {
@@ -188,7 +195,7 @@ export default async function videoRoutes(app: FastifyInstance, { db, config, st
       contentType, sizeBytes: b.size, fileLastModified: b.lastModified, partSize, partCount,
       uploadedBy: user.id, consentAt: new Date().toISOString(),
     }).returning();
-    return reply.code(201).send({ video: publicVideo(video!), upload: { partSize, partCount, uploadedParts: [] }, resumed: false });
+    return reply.code(201).send({ video: publicVideo(video!), upload: { partSize, partCount, uploadedParts: [], firstPartSha256: null }, resumed: false });
   });
 
   app.get('/videos/:id', async (req) => {
@@ -202,7 +209,7 @@ export default async function videoRoutes(app: FastifyInstance, { db, config, st
     return {
       video: publicVideo(video), role, job: jobs.get(id) ?? null, periods, segmentCount: seg?.n ?? 0,
       game: game ? { id: game.id, opponent: game.opponent, scheduledAt: game.scheduledAt, status: game.status, startedAt: game.startedAt } : null,
-      upload: video.status === 'uploading' ? { partSize: video.partSize, partCount: video.partCount, uploadedParts: await uploadedParts(db, id) } : null,
+      upload: video.status === 'uploading' ? await uploadInfo(db, video) : null,
     };
   });
 

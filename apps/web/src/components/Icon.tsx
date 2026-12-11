@@ -24,6 +24,14 @@ const paths: Record<string, string> = {
   print: 'M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
+  play: 'M7 4.5v15l12-7.5z',
+  pause: 'M7 4h3v16H7zM14 4h3v16h-3z',
+  back5: 'M11 5L4 12l7 7M20 5l-7 7 7 7',
+  fwd5: 'M13 5l7 7-7 7M4 5l7 7-7 7',
+  fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 };
 export type IconName = keyof typeof paths;
 export function Icon({ name, size }: { name: IconName; size?: number }) {

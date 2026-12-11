@@ -2,7 +2,8 @@
 
 ## Workflow
 - `npm run dev` — API (watch) + web (HMR). Requires Postgres; see README.
-- `npm test` — shared unit tests + API integration tests (resets the `*_test` database schema).
+- `npm run worker` — video worker (also started by `npm run dev`). Needs Redis and ffmpeg.
+- `npm test` — shared unit tests + API integration tests (resets the `*_test` database schema; video tests need Redis + ffmpeg and generate their own recordings).
 - `npm run e2e` — Playwright on desktop, iPad landscape, iPad portrait, iPhone (starts its own API + web on ports 3101/5174 using the `hoopiq_e2e` database).
 - `npm run typecheck`
 - Schema change: edit `apps/api/src/db/schema.ts` → `npm run db:generate` → commit the migration.
@@ -14,7 +15,7 @@ Rule: a checklist item is only ticked when its behaviour is covered by a passing
 1. **Foundation** ✅
 2. **Basketball Tracker** ✅: live game, scoreboard, clock, stats, lineups, subs, minutes, undo, corrections, offline outbox
 3. **Season management** ✅: game history, profiles, notes, analytics, CSV/PDF export
-4. HoopIQ infrastructure: resumable uploads, storage, video library/player, jobs, processing center, quarter timeline
+4. **HoopIQ infrastructure** ✅: resumable uploads, storage, video library/player, jobs, processing center, quarter timeline
 5. HoopIQ AI: identification, tracking, event detection & verification, highlights, chat
 6. Player development
 7. Team development
@@ -102,9 +103,40 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | Highlights, HoopIQ reports, development goals on player profile | ⬜ | Phases 5–6 |
 | Real-device check of Save as PDF on iPad / iPhone | ⬜ | only verified in Chromium |
 
-### Phase 4+ — not started
-All HoopIQ video and AI features, development centers. The HoopIQ navigation entry will appear when
-video upload works.
+### Phase 4 — HoopIQ infrastructure
+| Item | Status | Evidence |
+|---|---|---|
+| Upload validation: MP4/MOV only (extension, type, `ftyp` signature), size limit, team quota, consent required | ✅ | `apps/api/test/videos.test.ts` |
+| Chunked upload with per-part SHA-256; damaged/oversized/out-of-range parts rejected | ✅ | API test |
+| Resume: re-selecting the file returns received parts; parts in any order; re-sends harmless | ✅ | API test; e2e (app closed mid-upload, resumed in a new page) |
+| Resume refuses a different file (size, first-part checksum) | ✅ | e2e (different size). The checksum path is implemented, but no test uses a same-size different file |
+| Upload pauses while offline and continues when back online | ✅ | e2e (`context.setOffline`) |
+| Upload continues while navigating; wake lock; leave-page warning | 🟡 | navigation and warning covered by e2e; the wake lock is not testable in headless Chromium |
+| Private storage: local driver | ✅ | API tests (original byte-identical) |
+| Private storage: S3-compatible driver (presigned redirect, Range, delete all objects) | ✅ | `video-s3-long.test.ts` against s3rver. Not yet tried against AWS / R2 / MinIO |
+| Persistent job in DB, separate worker, BullMQ queue | ✅ | API tests (embedded worker) |
+| Worker re-queues jobs the queue lost | ✅ | resilience test (queue obliterated) |
+| Retries with backoff for transient failures; immediate failure with clear error for bad files; Retry button | ✅ | resilience + corrupt-file tests; Retry in e2e Processing Center |
+| Metadata: duration, resolution (rotation-aware), codecs, fps, camera recording time | ✅ | API test (creation_time read). Rotation path not covered by a test |
+| Poster + scrub thumbnail sprite (keyframes, full-decode fallback) | ✅ | API tests, S3 test (fallback path) |
+| Segments for analysis (original-video ms) | ✅ | API tests (12 s → 3; 2 h → 24) |
+| Playback copy only when needed; original preserved | ✅ | API test (MPEG-4 Part 2 → H.264 copy; H.264 → none) |
+| Full-length recordings (2 hours) | ✅ | API test with a 2-hour file. Real 1080p/4K timings not measured |
+| Break detection (black/frozen + silence) as suggestions only; static whole-video ignored | ✅ | API test (30 s black break found; continuous play → none) |
+| Processing Center: filename, duration, size, stage, progress, ETA, errors, retry, resume, delete; AI stages shown as unavailable | ✅ | e2e (all devices) + screenshots |
+| Library, HoopIQ dashboard with honest AI status, storage usage | ✅ | e2e |
+| Player: play/pause, ±5 s, speed, fullscreen, time display, keyboard shortcuts, Range streaming | ✅ | e2e plays real video; Range in API test. Fullscreen button not exercised headless |
+| Timeline: lanes for scoring / opponent / turnovers / other / notes, quarter bands, break hatching, hover thumbnails, click/drag/keys to seek | ✅ | e2e (markers counted, keyboard Home, jump-to-play) |
+| Quarter labelling: manual marks, confirm a suggested break, validation (overlap, order, range), quarter navigation | ✅ | API test (invalid sets rejected), e2e |
+| Game link + alignment from camera time; "sync to a play"; ±1 s | ✅ | API test (alignment math), e2e (plays at 0:05/0:12/0:45; sync to a play shifts them; camera time restores) |
+| Timestamp notes (offline-capable via outbox), on the timeline and in Notes | ✅ | API test, e2e |
+| Secure deletion: all files + staging; notes kept and unlinked; explained before confirming | ✅ | API test (files gone, note kept), S3 test, e2e |
+| Download original | ✅ | API test (Content-Disposition) |
+| Saved clips, highlight reels, quarter reports from video | ⬜ | Phase 5 (with AI events and clip export) |
+| AI stages (analyzing, combining, reports) | ⬜ | Phase 5. Shown as not available |
+| Scoreboard / clock-reset quarter detection | ⬜ | needs computer vision (Phase 5); only black/frozen/silent breaks today |
+| Background upload with the app fully closed (OS-level background transfer) | ⬜ | Browsers stop uploads when the page closes. Resuming by re-selecting the file is the supported path |
+| Real-device tests (iPhone/iPad Safari playback of MOV/HEVC, large real files) | ⬜ | only Chromium device emulation |
 
 ## Test log
 | Date | Suite | Result |
@@ -118,3 +150,6 @@ video upload works.
 | 2026-12-11 | Phase 3: shared unit | 53 passed |
 | 2026-12-11 | Phase 3: api integration | 41 passed |
 | 2026-12-11 | Phase 3: e2e (all specs, 4 profiles) | 20 passed, 2 consecutive runs |
+| 2026-12-11 | Phase 4: shared unit | 55 passed |
+| 2026-12-11 | Phase 4: api integration (incl. video, S3 via s3rver, 2-hour file, worker resilience) | 54 passed |
+| 2026-12-11 | Phase 4: e2e (all specs, 4 profiles) | 25 passed on a full run. One intermittent failure in the Phase 3 compact test was traced to an ambiguous `Notes` heading selector and fixed (12/12 on repeat). Interrupted-upload test 3/3 on repeat |

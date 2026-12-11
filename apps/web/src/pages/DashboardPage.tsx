@@ -115,6 +115,7 @@ export function DashboardPage() {
             <Link className="quick-action" to="/games"><Icon name="games" />Game history</Link>
             <Link className="quick-action" to="/stats"><Icon name="stats" />View statistics</Link>
             <Link className="quick-action" to="/notes"><Icon name="notes" />Notes</Link>
+            {team.role !== 'viewer' && <Link className="quick-action" to="/hoopiq/upload"><Icon name="upload" />Upload video</Link>}
             <Link className="quick-action" to="/settings"><Icon name="settings" />Team settings</Link>
           </div>
         </section>

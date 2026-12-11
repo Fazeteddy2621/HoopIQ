@@ -19,9 +19,19 @@ apply manually). To change the schema: edit `schema.ts`, run `npm run db:generat
 | `game_events` | Immutable statistical/game events (see below) | PK = client UUID; unique `ai_event_id`; period/clock checks |
 | `event_audit` | Append-only trail of record / void / edits / finalize / reopen | |
 | `sync_ops` | Idempotency ledger for offline clients | PK = op UUID |
-| `notes` | Coaching notes by team/player/game/date/video timestamp, 8 categories | full-text index on body |
+| `notes` | Coaching notes by team/player/game/date/video timestamp, 8 categories | full-text index on body; `video_id` → videos (set null on delete) |
+| `videos` | One recording: file info, upload layout, status (uploading/queued/processing/ready/failed), storage keys (never sent to clients), probe metadata, thumbnail sprite layout, `video_start_at` (alignment), break suggestions, consent time, version | linked game set null on game delete |
+| `video_upload_parts` | Received upload parts with size + SHA-256 (resume state) | PK (video, part); deleted once the original is stored |
+| `video_jobs` | Persistent processing job: status, stage, progress, ETA, error, attempts | cascade with video |
+| `video_segments` | Analysis segments in original-video ms (analysis status for Phase 5) | PK (video, index) |
+| `video_periods` | Quarter/OT boundaries, always set or confirmed by a coach | PK (video, period); `end > start`; API rejects overlaps and out-of-range times |
 
-Migrations: `0000_init` (all of the above), `0001_game_clock_updated` (clock last-write-wins timestamp).
+Migrations: `0000_init`, `0001_game_clock_updated` (clock last-write-wins timestamp), `0002_fixed_skreet` (video tables, notes → videos FK).
+
+Video timeline placement: a tracked event's video position is its own `video_ms` when set, otherwise
+`recorded_at − videos.video_start_at`. `video_start_at` defaults to the recording time in the file's
+metadata and is adjusted by the coach ("sync to a play"). Events outside the recording are counted,
+not shown.
 
 Notes search uses the `notes_search_idx` GIN index (`to_tsvector('english', body)` with
 `websearch_to_tsquery`), combined with a case-insensitive substring match for partial words. Note
@@ -29,7 +39,7 @@ edits use the `version` column (optimistic concurrency: a stale edit returns 409
 
 All timestamps are `timestamptz` and are returned by the API as ISO-8601 UTC strings.
 
-Tables for Phases 4–7 (video files, processing jobs, segments, tracking records, AI-detected /
+Tables for Phases 5–7 (tracking records, AI-detected /
 confirmed / rejected events, highlight clips & reels, reports, development goals, practice
 recommendations, AI conversations, exports) will be added by later migrations when their features
 are implemented.

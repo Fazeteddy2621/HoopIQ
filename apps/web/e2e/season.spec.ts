@@ -211,7 +211,7 @@ test('compact layouts: statistics and notes on iPhone and iPad portrait', async 
   } else {
     await page.locator('.sidebar').getByRole('link', { name: 'Notes' }).click();
   }
-  await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Notes', exact: true })).toBeVisible();
   await page.goto('/reports/season');
   await expect(page.getByTestId('report')).toContainText('Team season report');
   await page.screenshot({ path: `test-results/shots/${info.project.name}-season-report.png`, fullPage: true });

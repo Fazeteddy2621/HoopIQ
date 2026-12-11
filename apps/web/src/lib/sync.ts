@@ -146,6 +146,7 @@ export function useSyncEngine(enabled: boolean) {
     void qc.invalidateQueries({ queryKey: ['player'] });
     void qc.invalidateQueries({ queryKey: ['stats'] });
     void qc.invalidateQueries({ queryKey: ['notes'] });
+    void qc.invalidateQueries({ queryKey: ['videos', 'timeline'] });
   }), [qc]);
   useEffect(() => {
     if (!enabled) return;

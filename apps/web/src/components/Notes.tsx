@@ -39,8 +39,10 @@ export function usePendingNotes(teamId: string | undefined): NoteCreate[] {
 }
 
 /** Create (offline-capable, via the outbox) or edit (online, version-checked) a note. */
-export function NoteModal({ teamId, note, players, games, defaults, onClose, onSaved }: {
+export function NoteModal({ teamId, note, players, games, defaults, video, onClose, onSaved }: {
   teamId: string;
+  /** Timestamp note on a recording. */
+  video?: { videoId: string; videoMs: number; label: string };
   note?: ServerNote;
   players: Option[];
   games: Option[];
@@ -68,7 +70,8 @@ export function NoteModal({ teamId, note, players, games, defaults, onClose, onS
         await api(`/notes/${note.id}`, { method: 'PATCH', body: { version: note.version, body: body.trim(), category, playerId: playerId || null, noteDate } });
         toast('Note updated');
       } else {
-        await addNote({ teamId, body: body.trim(), category, playerId: playerId || null, gameId: gameId || null, noteDate, period: null, clockMs: null });
+        await addNote({ teamId, body: body.trim(), category, playerId: playerId || null, gameId: gameId || null, noteDate, period: null, clockMs: null,
+          videoId: video?.videoId ?? null, videoMs: video?.videoMs ?? null });
         toast('Note saved');
       }
       await qc.invalidateQueries({ queryKey: ['notes'] });
@@ -84,6 +87,7 @@ export function NoteModal({ teamId, note, players, games, defaults, onClose, onS
     <Modal title={note ? 'Edit note' : 'New note'} onClose={onClose}>
       <form onSubmit={save} style={{ display: 'grid', gap: 12 }}>
         {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {video && <div className="badge badge-accent" style={{ justifySelf: 'start' }}>{video.label}</div>}
         <div className="field">
           <label htmlFor="n-body">Note</label>
           <textarea id="n-body" className="input" style={{ minHeight: 110 }} value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} />

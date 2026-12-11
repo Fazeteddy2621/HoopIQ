@@ -180,8 +180,8 @@ export async function setMinutesOverride(gameId: string, playerId: string, ms: n
   scheduleFlush();
 }
 
-export async function addNote(note: Omit<NoteCreate, 'id'>) {
-  const n = { ...note, id: uuid() };
+export async function addNote(note: Omit<NoteCreate, 'id' | 'videoId' | 'videoMs'> & Partial<Pick<NoteCreate, 'videoId' | 'videoMs'>>) {
+  const n: NoteCreate = { videoId: null, videoMs: null, ...note, id: uuid() };
   await db.transaction('rw', tables(), async () => {
     await db.notes.add({ ...n, createdAt: nowIso() });
     await enqueue(n.gameId, { kind: 'note.create', note: n });

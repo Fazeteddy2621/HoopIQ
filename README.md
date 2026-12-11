@@ -7,7 +7,7 @@ A basketball statistics, live-game tracking, and video-analysis platform for coa
 the **Basketball Tracker** (rosters, live games, stats) and **HoopIQ** (video analysis, reports,
 player development).
 
-> **Status: Phase 3 (season management) complete.** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
+> **Status: Phase 4 (HoopIQ video infrastructure) complete. AI analysis is not built yet (Phase 5).** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
 > honest checklist of what works, what's tested, and what is not built yet.
 
 ## What works today
@@ -44,16 +44,39 @@ player development).
   turnover reports), team game report, player season report, player game report
 - **CSV exports**: season stats, turnovers, box score, player game log, notes
 - Dashboard: team averages, recent player performances, recent notes
+- **HoopIQ video** (Phase 4):
+  - Upload full-game MP4/MOV recordings of any length (configurable limit, 32 GB by default).
+    Files go up in checksummed parts with automatic retry. Uploads pause while offline and continue
+    when the connection returns. After closing the app, choose the same file again to continue
+    where it stopped.
+  - Uploading requires confirming permission to store the footage, because recordings can show
+    minors. Videos are private to the team and never public.
+  - Background processing (separate worker, persistent job status) stores the original untouched
+    and reads its metadata (duration, resolution, codec, recording time). It also creates a poster
+    and scrub thumbnails, divides the recording into analysis segments, makes a browser playback
+    copy only when the original won't play, and finds possible quarter breaks (black/frozen picture,
+    silence). Failures retry automatically with clear errors and a Retry button.
+  - **Processing Center**: filename, duration, size, stage, progress, time remaining, errors, retry,
+    resume and delete. The AI stages are marked as not available.
+  - **Library and player**: play/pause, ±5 s, speeds from 0.25× to 2×, fullscreen, timestamps,
+    keyboard shortcuts, and quarter navigation. A game timeline has a lane for our scoring, opponent
+    scoring, turnovers, other plays and notes, with thumbnail previews on hover; click any play to jump to it.
+  - **Quarters** are only ever set by the coach, either by hand or by confirming a suggested break.
+    Nothing is invented.
+  - **Game sync**: link a tracked game and its plays land on the video using the camera's start time.
+    Adjust by matching one play, then fine-tune by ±1 s.
+  - **Timestamp notes** on the video (they also appear in Notes), download of the original, and
+    secure deletion that removes every file but keeps your notes.
 
 ## Quick start
 
-Requirements: Node 22+, PostgreSQL 14+.
+Requirements: Node 22+, PostgreSQL 14+, Redis 6+ and ffmpeg/ffprobe (for video).
 
 ```bash
 npm install
 cp .env.example .env            # adjust DATABASE_URL if needed
 createdb hoopiq                 # once
-npm run dev                     # API on :3001 (runs migrations), web on :5173
+npm run dev                     # API on :3001 (runs migrations), video worker, web on :5173
 ```
 
 Open http://localhost:5173. On an iPad/iPhone on the same network, open `http://<your-computer-ip>:5173`.
@@ -62,7 +85,7 @@ Open http://localhost:5173. On an iPad/iPhone on the same network, open `http://
 
 ```bash
 createdb hoopiq_test && createdb hoopiq_e2e   # once
-npm test           # unit tests (stats, clock, minutes) + API integration tests against real Postgres
+npm test           # unit tests + API integration tests (real Postgres, Redis, ffmpeg; includes S3 via s3rver and a 2-hour video)
 npm run e2e        # Playwright browser tests on desktop, iPad landscape/portrait, iPhone
 npm run typecheck
 ```

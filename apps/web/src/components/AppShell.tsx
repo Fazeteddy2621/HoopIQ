@@ -7,7 +7,7 @@ import { SyncStatus } from './SyncStatus.tsx';
 /**
  * Primary navigation. Sections are added here as each build phase delivers
  * working functionality — the app never shows inert placeholder pages.
- * Planned: HoopIQ (Phase 4+). On iPhone the bottom bar holds the most-used sections and
+ * On iPhone the bottom bar holds the most-used sections and
  * the rest live under "More".
  */
 export const NAV: { to: string; label: string; icon: IconName; mobile: boolean }[] = [
@@ -17,9 +17,10 @@ export const NAV: { to: string; label: string; icon: IconName; mobile: boolean }
   { to: '/games', label: 'Games', icon: 'games', mobile: true },
   { to: '/stats', label: 'Statistics', icon: 'stats', mobile: true },
   { to: '/notes', label: 'Notes', icon: 'notes', mobile: false },
+  { to: '/hoopiq', label: 'HoopIQ Video', icon: 'hoopiq', mobile: false },
   { to: '/settings', label: 'Settings', icon: 'settings', mobile: false },
 ];
-const MOBILE_MORE = ['/roster', '/notes', '/settings', '/more'];
+const MOBILE_MORE = ['/roster', '/notes', '/settings', '/more', '/hoopiq'];
 
 export function AppShell() {
   const { team, season } = useTeam();
