@@ -17,18 +17,24 @@ import videoRoutes from './routes/videos.ts';
 import { createStorage, type Storage } from './video/storage.ts';
 import { createVideoQueue, type VideoQueue } from './video/queue.ts';
 import { startVideoWorker } from './video/worker.ts';
+import { createAiProvider } from './ai/index.ts';
+import type { AiProvider } from './ai/provider.ts';
+import aiRoutes from './routes/ai.ts';
+import highlightRoutes from './routes/highlights.ts';
+import assistantRoutes from './routes/assistant.ts';
 
 export type AppConfig = typeof defaultConfig;
 
 declare module 'fastify' {
   interface FastifyInstance {
     /** Video storage + queue, exposed for the worker entry point and tests. */
-    videoDeps: { db: DB; config: AppConfig; storage: Storage; queue: VideoQueue };
+    videoDeps: { db: DB; config: AppConfig; storage: Storage; queue: VideoQueue; ai: AiProvider };
   }
 }
 export interface AppDeps { db: DB; config: AppConfig }
 
-export async function buildApp(overrides: Partial<AppConfig> = {}) {
+/** `opts.ai` replaces the configured AI provider (tests inject a scripted provider; production never does). */
+export async function buildApp(overrides: Partial<AppConfig> = {}, opts: { ai?: AiProvider } = {}) {
   const config = { ...defaultConfig, ...overrides };
   const { db, sql } = createDb(config.databaseUrl);
   const app = Fastify({
@@ -61,8 +67,9 @@ export async function buildApp(overrides: Partial<AppConfig> = {}) {
   const deps: AppDeps = { db, config };
   const storage = createStorage(config);
   const queue = createVideoQueue(config);
+  const ai = opts.ai ?? createAiProvider(config);
   const worker = config.videoWorker === 'embedded'
-    ? await startVideoWorker({ db, config, storage }, queue, (m) => app.log.info(m))
+    ? await startVideoWorker({ db, config, storage, ai }, queue, (m) => app.log.info(m))
     : null;
   await app.register(async (api) => {
     api.get('/health', async () => {
@@ -77,6 +84,9 @@ export async function buildApp(overrides: Partial<AppConfig> = {}) {
     await statsRoutes(api, deps);
     await noteRoutes(api, deps);
     await videoRoutes(api, { ...deps, storage, queue });
+    await aiRoutes(api, { ...deps, storage, queue, ai });
+    await highlightRoutes(api, { ...deps, storage, queue });
+    await assistantRoutes(api, { ...deps, ai });
   }, { prefix: '/api' });
 
   app.addHook('onClose', async () => {
@@ -84,6 +94,6 @@ export async function buildApp(overrides: Partial<AppConfig> = {}) {
     await queue.close();
     await sql.end();
   });
-  app.decorate('videoDeps', { db, config, storage, queue });
+  app.decorate('videoDeps', { db, config, storage, queue, ai });
   return app;
 }

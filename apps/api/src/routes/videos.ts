@@ -50,7 +50,7 @@ const partParams = z.object({ id: z.uuid(), n: z.coerce.number().int().min(1) })
 
 export interface VideoDeps extends AppDeps { storage: Storage; queue: VideoQueue }
 
-async function loadVideo(db: DB, userId: string, id: string, min: Role = 'viewer') {
+export async function loadVideo(db: DB, userId: string, id: string, min: Role = 'viewer') {
   const video = await db.query.videos.findFirst({ where: eq(videos.id, id) });
   if (!video) throw notFound('Video not found');
   const role = await requireTeam(db, userId, video.teamId, min).catch((e) => {

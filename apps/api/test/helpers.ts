@@ -4,8 +4,8 @@ import { TEST_DB } from './global-setup.ts';
 // Not Awaited<>: a Fastify instance is itself thenable, which Awaited would unwrap.
 export type App = ReturnType<typeof buildApp> extends Promise<infer T> ? T : never;
 
-export async function makeApp(overrides: Parameters<typeof buildApp>[0] = {}) {
-  return buildApp({ databaseUrl: TEST_DB, logLevel: 'silent', cookieSecure: false, queuePrefix: `hoopiq-test-${process.pid}`, ...overrides });
+export async function makeApp(overrides: Parameters<typeof buildApp>[0] = {}, opts: Parameters<typeof buildApp>[1] = {}) {
+  return buildApp({ databaseUrl: TEST_DB, logLevel: 'silent', cookieSecure: false, queuePrefix: `hoopiq-test-${process.pid}`, ...overrides }, opts);
 }
 
 let counter = 0;

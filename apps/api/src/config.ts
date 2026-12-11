@@ -55,4 +55,29 @@ export const config = {
   breakMinSeconds: Number(env('BREAK_MIN_SECONDS', '20')),
   /** Length of the analysis segments a long recording is divided into. */
   segmentSeconds: Number(env('SEGMENT_SECONDS', '300')),
+
+
+  // ── HoopIQ AI (Phase 5) ── Keys live only here, on the server. Without a key every AI feature reports itself unavailable.
+  ai: {
+    /** 'anthropic' (Claude) or 'none'. Defaults to anthropic when ANTHROPIC_API_KEY is set. */
+    provider: env('AI_PROVIDER', process.env.ANTHROPIC_API_KEY ? 'anthropic' : 'none') as 'anthropic' | 'none',
+    anthropicApiKey: process.env.ANTHROPIC_API_KEY || undefined,
+    model: env('AI_MODEL', 'claude-opus-5-5'),
+    /** Effort for video analysis, chat and reports (low | medium | high | xhigh | max). */
+    visionEffort: env('AI_VISION_EFFORT', 'medium') as 'low' | 'medium' | 'high' | 'xhigh' | 'max',
+    chatEffort: env('AI_CHAT_EFFORT', 'medium') as 'low' | 'medium' | 'high' | 'xhigh' | 'max',
+    /** Frames sampled per second of video, and their width in pixels. Both drive cost. */
+    frameFps: Number(env('AI_FRAME_FPS', '1')),
+    frameWidth: Number(env('AI_FRAME_WIDTH', '768')),
+    /** Frames sent per request; consecutive windows overlap by AI_WINDOW_OVERLAP frames. */
+    windowFrames: Number(env('AI_WINDOW_FRAMES', '10')),
+    windowOverlap: Number(env('AI_WINDOW_OVERLAP', '2')),
+    /** Minimum jersey-reading confidence before a roster player is suggested. */
+    identityThreshold: Number(env('AI_IDENTITY_THRESHOLD', '0.8')),
+    /** USD per million tokens, for the cost estimates shown before and after a run. */
+    inputPricePerMTok: Number(env('AI_INPUT_PRICE_PER_MTOK', '4')),
+    outputPricePerMTok: Number(env('AI_OUTPUT_PRICE_PER_MTOK', '20')),
+    /** Hard ceiling on the estimated cost of one analysis run. */
+    maxRunCostUsd: Number(env('AI_MAX_RUN_COST_USD', '100')),
+  },
 };

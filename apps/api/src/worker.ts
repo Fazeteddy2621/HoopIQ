@@ -4,13 +4,14 @@ import { runMigrations } from './db/migrate.ts';
 import { createStorage } from './video/storage.ts';
 import { createVideoQueue } from './video/queue.ts';
 import { startVideoWorker } from './video/worker.ts';
+import { createAiProvider } from './ai/index.ts';
 
 /** Standalone video worker: `npm run worker`. Shares DATABASE_URL, REDIS_URL and VIDEO_DIR with the API. */
 await runMigrations(config.databaseUrl);
 const { db, sql } = createDb(config.databaseUrl);
 const queue = createVideoQueue(config);
-const worker = await startVideoWorker({ db, config, storage: createStorage(config) }, queue);
-console.log(`HoopIQ video worker running (concurrency ${config.workerConcurrency}, storage ${config.storageDriver})`);
+const worker = await startVideoWorker({ db, config, storage: createStorage(config), ai: createAiProvider(config) }, queue);
+console.log(`HoopIQ video worker running (concurrency ${config.workerConcurrency}, storage ${config.storageDriver}, AI ${config.ai.provider === 'anthropic' && config.ai.anthropicApiKey ? config.ai.model : 'not configured'})`);
 
 const shutdown = async () => {
   // Let the current stage's job be picked up again by the next worker (stages are idempotent).

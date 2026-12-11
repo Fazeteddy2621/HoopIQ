@@ -141,7 +141,7 @@ async function applyOp(tx: Tx, userId: string, op: SyncOp): Promise<string | nul
         if (!orig) throw new Reject('invalid', 'The event being corrected does not exist in this game');
       }
       if (e.aiEventId) {
-        const dup = await tx.query.gameEvents.findFirst({ where: eq(gameEvents.aiEventId, e.aiEventId) });
+        const dup = await tx.query.gameEvents.findFirst({ where: and(eq(gameEvents.aiEventId, e.aiEventId), isNull(gameEvents.voidedAt)) });
         if (dup) throw new Reject('conflict', 'This AI detection has already been confirmed');
       }
       await tx.insert(gameEvents).values({

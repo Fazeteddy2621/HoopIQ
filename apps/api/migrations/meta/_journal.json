@@ -22,6 +22,13 @@
       "when": 1797021576228,
       "tag": "0002_fixed_skreet",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797023936529,
+      "tag": "0003_hoopiq_ai",
+      "breakpoints": true
     }
   ]
 }

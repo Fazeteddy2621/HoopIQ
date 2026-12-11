@@ -156,8 +156,8 @@ export const gameEvents = pgTable('game_events', {
 }, (t) => [
   index('game_events_game_idx').on(t.gameId, t.period, t.clockMs),
   index('game_events_player_idx').on(t.playerId),
-  // An AI detection can be confirmed into the official record at most once.
-  uniqueIndex('game_events_ai_event_uq').on(t.aiEventId).where(sql`${t.aiEventId} is not null`),
+  // An AI detection counts in the official record at most once (an undone confirmation is voided, then may be redone).
+  uniqueIndex('game_events_ai_event_uq').on(t.aiEventId).where(sql`${t.aiEventId} is not null and ${t.voidedAt} is null`),
   check('game_events_period_ck', sql`${t.period} between 1 and 20`),
   check('game_events_clock_ck', sql`${t.clockMs} >= 0`),
 ]);
@@ -309,3 +309,211 @@ export const videoPeriods = pgTable('video_periods', {
   check('video_periods_period_ck', sql`${t.period} between 1 and 20`),
   check('video_periods_range_ck', sql`${t.startMs} >= 0 and (${t.endMs} is null or ${t.endMs} > ${t.startMs})`),
 ]);
+
+// ───────────────────────── HoopIQ AI (Phase 5) ─────────────────────────
+
+export const aiRunStatus = pgEnum('ai_run_status', ['queued', 'running', 'complete', 'failed', 'cancelled']);
+export const aiEventStatus = pgEnum('ai_event_status', ['suggested', 'confirmed', 'rejected']);
+
+/** Token counts and the estimate in dollars at the configured prices when the run happened. */
+export interface AiUsage { inputTokens: number; outputTokens: number; cacheReadTokens: number; requests: number; costUsd: number }
+
+/**
+ * One AI analysis of (part of) a video. Each run records exactly which range was analysed,
+ * which provider/model did it and what it cost, so nobody is told footage was processed when it was not.
+ */
+export const aiRuns = pgTable('ai_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  videoId: uuid('video_id').notNull().references(() => videos.id, { onDelete: 'cascade' }),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  status: aiRunStatus('status').notNull().default('queued'),
+  provider: text('provider').notNull(),
+  model: text('model').notNull(),
+  startMs: integer('start_ms').notNull(),
+  endMs: integer('end_ms').notNull(),
+  /** Furthest video position analysed so far (resumes from here after a crash). */
+  doneMs: integer('done_ms').notNull(),
+  /** Jersey descriptions the coach gave, e.g. "white with red numbers". */
+  ourJersey: text('our_jersey').notNull(),
+  oppJersey: text('opp_jersey').notNull(),
+  framesAnalyzed: integer('frames_analyzed').notNull().default(0),
+  windowsTotal: integer('windows_total').notNull(),
+  windowsDone: integer('windows_done').notNull().default(0),
+  usage: jsonb('usage').$type<AiUsage>().notNull(),
+  error: text('error'),
+  attempts: integer('attempts').notNull().default(0),
+  requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+  queuedAt: createdAt(),
+  startedAt: ts('started_at'),
+  finishedAt: ts('finished_at'),
+  updatedAt: updatedAt(),
+}, (t) => [index('ai_runs_video_idx').on(t.videoId, t.queuedAt)]);
+
+/**
+ * A player the AI saw within one analysis window. Identity comes only from a legible jersey number
+ * matched to the roster (never faces, never "closest to the ball"); a coach can correct it.
+ */
+export const playerTracks = pgTable('player_tracks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  runId: uuid('run_id').notNull().references(() => aiRuns.id, { onDelete: 'cascade' }),
+  videoId: uuid('video_id').notNull().references(() => videos.id, { onDelete: 'cascade' }),
+  /** Label the model used inside its window ("A", "B", ...). */
+  label: text('label').notNull(),
+  team: text('team').$type<'us' | 'opp' | 'unknown'>().notNull(),
+  jerseyNumber: text('jersey_number'),
+  jerseyConfidence: real('jersey_confidence'),
+  appearance: text('appearance'),
+  playerId: uuid('player_id').references(() => players.id, { onDelete: 'set null' }),
+  identity: text('identity').$type<'identified' | 'unidentified' | 'corrected'>().notNull(),
+  identityReason: text('identity_reason'),
+  firstMs: integer('first_ms').notNull(),
+  lastMs: integer('last_ms').notNull(),
+  correctedBy: uuid('corrected_by').references(() => users.id, { onDelete: 'set null' }),
+}, (t) => [index('player_tracks_video_idx').on(t.videoId, t.firstMs)]);
+
+/** An event the AI suggested. It never counts in statistics unless a person confirms it into game_events. */
+export const aiEvents = pgTable('ai_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  runId: uuid('run_id').notNull().references(() => aiRuns.id, { onDelete: 'cascade' }),
+  videoId: uuid('video_id').notNull().references(() => videos.id, { onDelete: 'cascade' }),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  trackId: uuid('track_id').references(() => playerTracks.id, { onDelete: 'set null' }),
+  type: eventType('type').notNull(),
+  team: text('team').$type<'us' | 'opp' | 'unknown'>().notNull(),
+  /** Position in the original video. */
+  videoMs: integer('video_ms').notNull(),
+  confidence: real('confidence').notNull(),
+  jerseyNumber: text('jersey_number'),
+  jerseyConfidence: real('jersey_confidence'),
+  suggestedPlayerId: uuid('suggested_player_id').references(() => players.id, { onDelete: 'set null' }),
+  identity: text('identity').$type<'identified' | 'unidentified' | 'team'>().notNull(),
+  identityReason: text('identity_reason'),
+  turnoverType: turnoverType('turnover_type'),
+  /** OPP_SCORE points. */
+  value: integer('value'),
+  description: text('description').notNull(),
+  status: aiEventStatus('status').notNull().default('suggested'),
+  reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: ts('reviewed_at'),
+  /** What the reviewer confirmed (may differ from the suggestion: a manual correction). */
+  confirmedType: eventType('confirmed_type'),
+  confirmedPlayerId: uuid('confirmed_player_id').references(() => players.id, { onDelete: 'set null' }),
+  corrected: boolean('corrected').notNull().default(false),
+  /** The official event this confirmation created, or an existing live-tracked event it was matched to. */
+  gameEventId: uuid('game_event_id'),
+  matchedExisting: boolean('matched_existing').notNull().default(false),
+  rejectReason: text('reject_reason'),
+  createdAt: createdAt(),
+}, (t) => [
+  index('ai_events_video_idx').on(t.videoId, t.videoMs),
+  index('ai_events_team_status_idx').on(t.teamId, t.status),
+  check('ai_events_conf_ck', sql`${t.confidence} between 0 and 1`),
+]);
+
+export const clipCategory = pgEnum('clip_category', ['offense', 'defense', 'hustle', 'other']);
+
+/** A highlight-worthy moment, with pre/post context already included in its range. */
+export const highlightClips = pgTable('highlight_clips', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  videoId: uuid('video_id').notNull().references(() => videos.id, { onDelete: 'cascade' }),
+  gameId: uuid('game_id').references(() => games.id, { onDelete: 'set null' }),
+  aiEventId: uuid('ai_event_id').references(() => aiEvents.id, { onDelete: 'cascade' }),
+  playerId: uuid('player_id').references(() => players.id, { onDelete: 'set null' }),
+  eventType: eventType('event_type'),
+  category: clipCategory('category').notNull(),
+  title: text('title').notNull(),
+  startMs: integer('start_ms').notNull(),
+  endMs: integer('end_ms').notNull(),
+  /** Moment of the play inside the clip. */
+  eventMs: integer('event_ms').notNull(),
+  /** Confirmed by a person (from a confirmed AI event, or made by hand). Only verified clips go in a player's reel. */
+  verified: boolean('verified').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}, (t) => [
+  index('highlight_clips_team_idx').on(t.teamId, t.playerId),
+  uniqueIndex('highlight_clips_ai_uq').on(t.aiEventId).where(sql`${t.aiEventId} is not null`),
+  check('highlight_clips_range_ck', sql`${t.startMs} >= 0 and ${t.endMs} > ${t.startMs}`),
+]);
+
+export const REEL_KINDS = ['best', 'offense', 'defense', 'hustle', 'complete_game', 'last5', 'last10', 'season', 'custom'] as const;
+export type ReelKind = (typeof REEL_KINDS)[number];
+export const reelKind = pgEnum('reel_kind', REEL_KINDS);
+
+/** A highlight reel. playerId null = a team reel. */
+export const highlightReels = pgTable('highlight_reels', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  playerId: uuid('player_id').references(() => players.id, { onDelete: 'cascade' }),
+  gameId: uuid('game_id').references(() => games.id, { onDelete: 'set null' }),
+  kind: reelKind('kind').notNull(),
+  title: text('title').notNull(),
+  exportStatus: text('export_status').$type<'none' | 'queued' | 'rendering' | 'ready' | 'failed'>().notNull().default('none'),
+  exportProgress: real('export_progress').notNull().default(0),
+  exportKey: text('export_key'),
+  exportError: text('export_error'),
+  /** Version of the items the current export was rendered from (stale when it differs from version). */
+  exportedVersion: integer('exported_version'),
+  version: integer('version').notNull().default(1),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index('highlight_reels_team_idx').on(t.teamId, t.createdAt)]);
+
+/** Ordered clips of a reel, each with its own trim. */
+export const reelItems = pgTable('reel_items', {
+  reelId: uuid('reel_id').notNull().references(() => highlightReels.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  clipId: uuid('clip_id').notNull().references(() => highlightClips.id, { onDelete: 'cascade' }),
+  startMs: integer('start_ms').notNull(),
+  endMs: integer('end_ms').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.reelId, t.position] }),
+  check('reel_items_range_ck', sql`${t.startMs} >= 0 and ${t.endMs} > ${t.startMs}`),
+]);
+
+export const aiConversations = pgTable('ai_conversations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index('ai_conversations_user_idx').on(t.teamId, t.userId, t.updatedAt)]);
+
+/** A timestamp link the answer cites; only links that came from tool results are kept. */
+export interface AiCitation { href: string; label: string }
+
+export const aiMessages = pgTable('ai_messages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id').notNull().references(() => aiConversations.id, { onDelete: 'cascade' }),
+  role: text('role').$type<'user' | 'assistant'>().notNull(),
+  /** Text shown in the app. */
+  content: text('content').notNull(),
+  /** Exact API message params of this turn (incl. tool calls), replayed unchanged on the next turn. */
+  transcript: jsonb('transcript').$type<unknown[]>().notNull(),
+  citations: jsonb('citations').$type<AiCitation[]>().notNull().default([]),
+  toolsUsed: jsonb('tools_used').$type<string[]>().notNull().default([]),
+  status: text('status').$type<'complete' | 'error'>().notNull().default('complete'),
+  error: text('error'),
+  usage: jsonb('usage').$type<AiUsage>(),
+  model: text('model'),
+  createdAt: createdAt(),
+}, (t) => [index('ai_messages_conv_idx').on(t.conversationId, t.createdAt)]);
+
+export const aiReports = pgTable('ai_reports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  playerId: uuid('player_id').references(() => players.id, { onDelete: 'cascade' }),
+  gameId: uuid('game_id').references(() => games.id, { onDelete: 'set null' }),
+  kind: text('kind').$type<'player' | 'team' | 'game'>().notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  citations: jsonb('citations').$type<AiCitation[]>().notNull().default([]),
+  toolsUsed: jsonb('tools_used').$type<string[]>().notNull().default([]),
+  model: text('model').notNull(),
+  usage: jsonb('usage').$type<AiUsage>().notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}, (t) => [index('ai_reports_team_idx').on(t.teamId, t.createdAt)]);

@@ -3,6 +3,11 @@ import type { AppConfig } from '../app.ts';
 
 export const VIDEO_QUEUE = 'video-processing';
 export interface VideoJobData { jobId: string; videoId: string }
+/** AI analysis run (Phase 5). */
+export interface AnalyzeJobData { runId: string }
+/** Highlight reel export (Phase 5). */
+export interface ExportJobData { reelId: string; version: number }
+export type QueueJobData = VideoJobData | AnalyzeJobData | ExportJobData;
 
 /** Redis connection options from REDIS_URL (redis://user:pass@host:port/db, or rediss:// for TLS). */
 export function redisConnection(url: string) {
@@ -23,7 +28,7 @@ export function redisConnection(url: string) {
 export const JOB_ATTEMPTS = 3;
 
 export function createVideoQueue(config: AppConfig) {
-  const queue = new Queue<VideoJobData>(VIDEO_QUEUE, { connection: redisConnection(config.redisUrl), prefix: config.queuePrefix });
+  const queue = new Queue<QueueJobData>(VIDEO_QUEUE, { connection: redisConnection(config.redisUrl), prefix: config.queuePrefix });
   // A Redis outage must not crash the API; enqueue calls surface their own errors.
   queue.on('error', () => {});
   return {
@@ -35,6 +40,19 @@ export function createVideoQueue(config: AppConfig) {
         backoff: { type: 'exponential', delay: 5000 },
         removeOnComplete: 1000,
         removeOnFail: 1000,
+      });
+    },
+    /** AI analysis: one BullMQ job per attempt round; the DB run row is the source of truth. */
+    async enqueueAnalysis(runId: string, round: number) {
+      await queue.add('analyze', { runId }, {
+        jobId: `ai-${runId}-${round}`, attempts: JOB_ATTEMPTS, backoff: { type: 'exponential', delay: 15000 },
+        removeOnComplete: 1000, removeOnFail: 1000,
+      });
+    },
+    async enqueueExport(reelId: string, version: number) {
+      await queue.add('export', { reelId, version }, {
+        jobId: `reel-${reelId}-${version}`, attempts: JOB_ATTEMPTS, backoff: { type: 'exponential', delay: 5000 },
+        removeOnComplete: 1000, removeOnFail: 1000,
       });
     },
     async remove(jobId: string) {
