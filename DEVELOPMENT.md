@@ -38,7 +38,7 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | Delete blocked when player has game history | 🟡 | logic implemented; test arrives with games (Phase 2) |
 | Stats engine: points, %, turnovers, reconciliation, undo, duplicates, minutes | ✅ | `packages/shared/test/*` (32 tests) |
 | Design system, dark/light theme | ✅ | e2e theme test + screenshots reviewed |
-| Logo, favicon, PWA icons, loading screen | ✅ | generated from `logo-mark.svg` |
+| Logo, favicon, PWA icons, loading screen | ✅ | vector redraw of the supplied logo (`assets/brand`), icons generated from `logo-mark.svg` |
 | Sidebar (desktop/iPad) + bottom nav (iPhone) | ✅ | e2e on 4 device profiles |
 | PWA manifest + service worker (app shell) | 🟡 | builds; installability not yet tested on real devices |
 | Player photos | ⬜ | needs object storage (Phase 4) |

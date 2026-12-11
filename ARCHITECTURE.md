@@ -79,5 +79,6 @@ packages/shared/src events.ts, stats.ts, minutes.ts, schemas.ts
 Dark by default (`#0B0B0E` background, charcoal cards), optional light theme, one restrained
 electric-blue accent (`#2F7BFF`). Tokens live in `styles/app.css`. 44px minimum touch targets,
 16px inputs (prevents iOS zoom), safe-area insets, reduced-motion support.
-The logo is a geometric basketball mark (`public/logo-mark.svg`); `npm run icons` regenerates the
-PWA/Apple icons from it. If an official HoopIQ logo file is supplied, replace the SVG and rerun.
+The logo is a vector redraw of the supplied HoopIQ logo (original kept at `assets/brand/hoopiq-logo-original.png`,
+master vector `assets/brand/hoopiq-mark.svg`, wordmark set in Exo 2, bundled locally). `npm run icons` regenerates the
+PWA/Apple icons from `public/logo-mark.svg`.

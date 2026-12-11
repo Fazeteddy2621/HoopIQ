@@ -2,8 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 
 const uniq = () => `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
 
-async function signUpWithTeam(page: Page) {
+async function signUpWithTeam(page: Page, shot?: string) {
   await page.goto('/');
+  if (shot) await page.screenshot({ path: shot });
   await page.getByRole('button', { name: 'Create account' }).first().click();
   await page.getByLabel('Your name').fill('Coach Test');
   await page.getByLabel('Email').fill(`e2e${uniq()}@example.test`);
@@ -26,7 +27,7 @@ async function addPlayer(page: Page, first: string, last: string, num: string, p
 }
 
 test('sign up, create team, manage roster', async ({ page }, info) => {
-  await signUpWithTeam(page);
+  await signUpWithTeam(page, `test-results/shots/${info.project.name}-auth.png`);
   await page.screenshot({ path: `test-results/shots/${info.project.name}-dashboard-empty.png` });
 
   // Navigation: sidebar on desktop/iPad, bottom nav on iPhone

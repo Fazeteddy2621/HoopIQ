@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api, errorMessage } from '../lib/api.ts';
 import { useSession } from '../lib/session.tsx';
 import type { User } from '../lib/types.ts';
-import { LogoMark } from '../components/Logo.tsx';
+import { BrandHero } from '../components/Logo.tsx';
 
 export function AuthPage() {
   const { setUser } = useSession();
@@ -29,13 +29,7 @@ export function AuthPage() {
   return (
     <div className="auth-wrap">
       <div className="auth-card">
-        <div className="auth-logo">
-          <LogoMark size={64} />
-          <div>
-            <div className="brand-name">HoopIQ</div>
-            <div className="brand-tag" style={{ marginTop: 8 }}>TRACK. ANALYZE. IMPROVE.</div>
-          </div>
-        </div>
+        <div className="auth-logo"><BrandHero /></div>
         <form className="card" onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
           <div className="segmented" style={{ justifySelf: 'center' }}>
             <button type="button" aria-pressed={mode === 'login'} onClick={() => setMode('login')}>Sign in</button>

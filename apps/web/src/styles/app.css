@@ -75,7 +75,8 @@ h3 { font-size: 15px; font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .boot { height: 100%; display: grid; place-items: center; }
-.boot img { animation: pulse 1.4s var(--ease) infinite; }
+.boot img, .boot svg { animation: pulse 1.4s var(--ease) infinite; }
+[data-theme='light'] .boot img { filter: brightness(0.2); }
 @keyframes pulse { 50% { opacity: 0.35; transform: scale(0.94); } }
 
 /* ───────────── Layout ───────────── */
@@ -86,9 +87,15 @@ h3 { font-size: 15px; font-weight: 600; }
   display: flex; flex-direction: column; padding: 20px 12px;
   padding-top: max(20px, env(safe-area-inset-top));
 }
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 20px; }
-.brand-name { font: 700 19px/1 var(--font-display); letter-spacing: -0.02em; }
-.brand-tag { font-size: 9px; letter-spacing: 0.12em; white-space: nowrap; color: var(--text-3); margin-top: 4px; font-weight: 600; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 22px; }
+.brand-tag { font: 600 8.5px/1 'Exo 2', var(--font); letter-spacing: 0.14em; color: var(--text-3); margin-top: 5px; white-space: nowrap; }
+.wordmark { font-family: 'Exo 2', var(--font-display); font-weight: 700; letter-spacing: -0.01em; line-height: 1; color: var(--text); }
+.wordmark-iq { color: var(--accent); }
+.logo-mark { display: block; flex: none; }
+[data-theme='light'] .logo-mark .logo-fill { fill: #1c1c21; }
+.brand-hero { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.brand-hero .wordmark { margin-top: 4px; }
+.brand-hero-tag { font: 600 12px/1 'Exo 2', var(--font); letter-spacing: 0.3em; color: var(--text-3); padding-left: 0.3em; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a {
   display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 0 12px;
@@ -235,8 +242,6 @@ textarea.input { min-height: 96px; resize: vertical; }
 .auth-wrap { min-height: 100%; display: grid; place-items: center; padding: 24px; }
 .auth-card { width: min(420px, 100%); }
 .auth-logo { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 28px; text-align: center; }
-.auth-logo .brand-name { font-size: 30px; }
-.auth-logo .brand-tag { font-size: 11px; }
 
 .toast-stack { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
 .toast { background: var(--bg-elev); border: 1px solid var(--border-strong); padding: 12px 16px; border-radius: 12px; box-shadow: var(--shadow); animation: rise 0.2s var(--ease); max-width: 360px; }

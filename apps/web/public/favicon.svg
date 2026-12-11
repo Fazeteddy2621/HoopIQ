@@ -1,8 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="14" fill="#0B0B0E"/>
-  <g fill="none" stroke="#2F7BFF" stroke-width="4" stroke-linecap="round" transform="translate(8 8) scale(.75)">
-    <circle cx="32" cy="32" r="24"/>
-    <path d="M32 8v48M8 32h48"/>
-    <path d="M15.5 14.5C22 19.5 25.5 25.5 25.5 32s-3.5 12.5-10 17.5M48.5 14.5C42 19.5 38.5 25.5 38.5 32s3.5 12.5 10 17.5"/>
+  <svg x="5" y="15" width="54" height="31" viewBox="30 15 1040 595">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#F7F7F9"/><stop offset="1" stop-color="#A7A7AE"/>
+    </linearGradient>
+    <path id="swoosh" d="M205 556 C420 482 760 375 900 318 C1010 272 1060 222 1052 176 C1042 122 930 93 790 86 C905 104 996 140 996 181 C996 216 952 252 882 287 C742 352 432 462 205 556 Z"/>
+    <mask id="peakCut" maskUnits="userSpaceOnUse" x="0" y="0" width="1100" height="620">
+      <rect width="1100" height="620" fill="#fff"/>
+      <circle cx="795" cy="340" r="212" fill="#000"/>
+      <use href="#swoosh" fill="#000" stroke="#000" stroke-width="36" stroke-linejoin="round"/>
+    </mask>
+    <mask id="ballCut" maskUnits="userSpaceOnUse" x="0" y="0" width="1100" height="620">
+      <rect width="1100" height="620" fill="#fff"/>
+      <g fill="none" stroke="#000" stroke-width="17" transform="rotate(-28 795 340)">
+        <path d="M605 340 H985"/>
+        <path d="M795 150 V530"/>
+        <path d="M672 190 C735 270 735 410 672 490"/>
+        <path d="M918 190 C855 270 855 410 918 490"/>
+      </g>
+      <use href="#swoosh" fill="#000" stroke="#000" stroke-width="36" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <g fill="url(#g)">
+    <path mask="url(#peakCut)" d="M40 600 L392 52 Q412 25 446 25 L602 25 L676 146 L580 262 L497 150 L272 500 Z"/>
+    <circle mask="url(#ballCut)" cx="795" cy="340" r="190"/>
+    <use href="#swoosh"/>
   </g>
+</svg>
 </svg>
