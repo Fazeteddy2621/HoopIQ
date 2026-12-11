@@ -23,6 +23,10 @@ apply manually). To change the schema: edit `schema.ts`, run `npm run db:generat
 
 Migrations: `0000_init` (all of the above), `0001_game_clock_updated` (clock last-write-wins timestamp).
 
+Notes search uses the `notes_search_idx` GIN index (`to_tsvector('english', body)` with
+`websearch_to_tsquery`), combined with a case-insensitive substring match for partial words. Note
+edits use the `version` column (optimistic concurrency: a stale edit returns 409).
+
 All timestamps are `timestamptz` and are returned by the API as ISO-8601 UTC strings.
 
 Tables for Phases 4–7 (video files, processing jobs, segments, tracking records, AI-detected /

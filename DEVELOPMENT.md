@@ -13,7 +13,7 @@ Rule: a checklist item is only ticked when its behaviour is covered by a passing
 ## Phase plan
 1. **Foundation** ✅
 2. **Basketball Tracker** ✅: live game, scoreboard, clock, stats, lineups, subs, minutes, undo, corrections, offline outbox
-3. Season management: game history, profiles, notes, analytics, CSV/PDF export
+3. **Season management** ✅: game history, profiles, notes, analytics, CSV/PDF export
 4. HoopIQ infrastructure: resumable uploads, storage, video library/player, jobs, processing center, quarter timeline
 5. HoopIQ AI: identification, tracking, event detection & verification, highlights, chat
 6. Player development
@@ -76,10 +76,35 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | Edit game details after creation (opponent/date) | ⬜ | API op exists (`game.meta`), no UI |
 | Real-device testing (iPad Safari, installed PWA) | ⬜ | only emulated in Chromium |
 
-### Phase 3+ — not started
-Player/season profiles with game logs, notes browser, season analytics, exports, all HoopIQ video
-and AI features, development centers. Navigation entries for Statistics, Notes, and HoopIQ will
-appear as each is delivered.
+### Phase 3 — Season management
+| Item | Status | Evidence |
+|---|---|---|
+| Season aggregation in the shared engine (final games only; GP = played, not just dressed) | ✅ | `packages/shared/test/season.test.ts` |
+| Season totals update when a final game is corrected | ✅ | `apps/api/test/season.test.ts` |
+| Season % from aggregate makes/attempts (never averaged) | ✅ | unit + API tests (1/3 3P, not 50%) |
+| Team turnovers = player + unattributed, each once | ✅ | unit + API tests |
+| Team analytics, win %, points for/against, sample sizes shown | ✅ | e2e season |
+| Leaderboard sortable by PTS, REB, AST, STL, BLK, TO, FG%, 3P%, FT%, MIN; totals / per game | ✅ | e2e season |
+| Trend chart (hover tooltip, table view, CVD-validated colors) | ✅ | e2e season + screenshots |
+| Player and game comparisons | ✅ | e2e season |
+| Scoring by period (quarter report), turnovers by type and player | ✅ | unit, e2e |
+| Season filter (per season / all seasons) | ✅ | API test |
+| Player profile: season line, trend, game log, notes | ✅ | e2e profile |
+| Game history: edit details (versioned, offline-safe), add notes | ✅ | e2e (server version 2 after edit) |
+| Notes: full-text + partial search, filters, pagination, edit (version check), delete (confirm) | ✅ | API notes tests, e2e notes |
+| Notes created offline appear immediately and sync | ✅ | e2e notes (offline) |
+| Reports: team season, team game, player season, player game | ✅ | e2e (each opened and checked) |
+| PDF via print, print stylesheet | ✅ | e2e generates a real PDF (desktop Chromium), no overflow at page width; PDF reviewed |
+| CSV exports (stats, turnovers, box score, game log, notes) with formula-injection protection | ✅ | unit CSV tests, e2e downloads checked |
+| Dashboard: team averages, recent performances, recent notes | ✅ | e2e dashboard |
+| Navigation: Statistics, Notes; iPhone "More" menu | ✅ | e2e on iPhone / iPad portrait |
+| Server-generated PDF files (no print dialog) | ⬜ | PDFs come from the system print dialog ("Save as PDF"), available on Mac, Windows, iPad, iPhone |
+| Highlights, HoopIQ reports, development goals on player profile | ⬜ | Phases 5–6 |
+| Real-device check of Save as PDF on iPad / iPhone | ⬜ | only verified in Chromium |
+
+### Phase 4+ — not started
+All HoopIQ video and AI features, development centers. The HoopIQ navigation entry will appear when
+video upload works.
 
 ## Test log
 | Date | Suite | Result |
@@ -90,3 +115,6 @@ appear as each is delivered.
 | 2026-12-11 | Phase 2: shared unit | 38 passed |
 | 2026-12-11 | Phase 2: api integration | 28 passed |
 | 2026-12-11 | Phase 2: e2e (roster + live game + offline + compact, 4 profiles) | 14 passed, 2 consecutive runs |
+| 2026-12-11 | Phase 3: shared unit | 53 passed |
+| 2026-12-11 | Phase 3: api integration | 41 passed |
+| 2026-12-11 | Phase 3: e2e (all specs, 4 profiles) | 20 passed, 2 consecutive runs |

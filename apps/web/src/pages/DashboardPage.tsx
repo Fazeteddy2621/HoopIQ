@@ -5,6 +5,9 @@ import { useTeam } from '../lib/session.tsx';
 import type { Player } from '../lib/types.ts';
 import { Icon } from '../components/Icon.tsx';
 import { useGamesList, resultOf, GameRow } from './GamesPage.tsx';
+import { points, reb, NOTE_CATEGORY_LABELS } from '@hoopiq/shared';
+import { useSeasonStats, nameLookup, fmt1, pct1 } from '../lib/stats.ts';
+import type { ServerNote } from '../components/Notes.tsx';
 
 export function DashboardPage() {
   const { team, season } = useTeam();
@@ -14,6 +17,12 @@ export function DashboardPage() {
     queryFn: () => cachedGet<{ players: Player[] }>(`/teams/${team!.id}/players`).then((r) => r.players),
   });
   const { games } = useGamesList(team?.id, season?.id);
+  const stats = useSeasonStats(team?.id, season?.id);
+  const notes = useQuery({
+    queryKey: ['notes', team?.id, { recent: true }],
+    enabled: !!team,
+    queryFn: () => cachedGet<{ notes: ServerNote[] }>(`/teams/${team!.id}/notes?limit=3`).then((r) => r.notes),
+  });
   if (!team) return null;
   const roster = players.data ?? [];
   const s = team.settings;
@@ -58,6 +67,44 @@ export function DashboardPage() {
           {upcoming.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nothing scheduled.</p> : <div style={{ display: 'grid', gap: 8 }}>{upcoming.map((g) => <GameRow key={g.id} g={g} />)}</div>}
         </section>
       </div>
+      {stats.data && stats.data.season.games.length > 0 && (() => {
+        const { season: ss, players: pl } = stats.data;
+        const names = nameLookup(pl);
+        const last = ss.games[ss.games.length - 1]!;
+        const top = [...last.players].filter((x) => x.played).sort((a, b) => points(b.line) - points(a.line) || reb(b.line) - reb(a.line)).slice(0, 3);
+        return (
+          <div className="grid grid-2" style={{ marginBottom: 16 }}>
+            <section className="card">
+              <div className="card-head"><h2>Team averages</h2><Link to="/stats" className="subtle">Statistics</Link></div>
+              <div className="kv-grid" data-testid="team-averages">
+                <div><span>Rebounds</span><b>{fmt1(ss.team.perGame.reb)}</b></div>
+                <div><span>Assists</span><b>{fmt1(ss.team.perGame.ast)}</b></div>
+                <div><span>Turnovers</span><b>{fmt1(ss.team.perGame.tov)}</b></div>
+                <div><span>Steals</span><b>{fmt1(ss.team.perGame.stl)}</b></div>
+                <div><span>FG%</span><b>{pct1(ss.team.fgPct)}</b></div>
+                <div><span>3P%</span><b>{pct1(ss.team.fg3Pct)}</b></div>
+              </div>
+              <p className="subtle" style={{ marginBottom: 0 }}>Per game over {ss.games.length} final game{ss.games.length === 1 ? '' : 's'}.</p>
+            </section>
+            <section className="card">
+              <div className="card-head"><h2>Recent performances</h2><Link to={`/games/${last.id}`} className="subtle">{last.homeAway === 'away' ? '@' : 'vs'} {last.opponent} · {last.result} {last.ourScore}–{last.oppScore}</Link></div>
+              {top.length === 0 ? <p className="muted" style={{ margin: 0 }}>No player statistics in the last game.</p> : (
+                <div className="list">{top.map((x) => {
+                  const n = names(x.playerId);
+                  return (
+                    <Link key={x.playerId} to={`/players/${x.playerId}`} className="list-row" style={{ color: 'inherit' }}>
+                      <div className="avatar">{n?.jerseyNumber ?? '?'}</div>
+                      <div style={{ flex: 1 }}><div style={{ fontWeight: 600 }}>{n ? `${n.firstName} ${n.lastName}` : 'Unknown player'}</div>
+                        <div className="subtle">{reb(x.line)} reb · {x.line.ast} ast · {x.line.stl} stl · {x.line.tov} to</div></div>
+                      <b style={{ fontSize: 20 }}>{points(x.line)}<span className="subtle"> pts</span></b>
+                    </Link>
+                  );
+                })}</div>
+              )}
+            </section>
+          </div>
+        );
+      })()}
       <div className="grid grid-2">
         <section className="card">
           <div className="card-head"><h2>Quick actions</h2></div>
@@ -66,6 +113,8 @@ export function DashboardPage() {
             <Link className="quick-action" to="/roster?add=1"><Icon name="plus" />Add a player</Link>
             <Link className="quick-action" to="/roster"><Icon name="roster" />Open roster</Link>
             <Link className="quick-action" to="/games"><Icon name="games" />Game history</Link>
+            <Link className="quick-action" to="/stats"><Icon name="stats" />View statistics</Link>
+            <Link className="quick-action" to="/notes"><Icon name="notes" />Notes</Link>
             <Link className="quick-action" to="/settings"><Icon name="settings" />Team settings</Link>
           </div>
         </section>
@@ -90,6 +139,18 @@ export function DashboardPage() {
           )}
         </section>
       </div>
+      <section className="card" style={{ marginTop: 16 }}>
+        <div className="card-head"><h2>Recent notes</h2><Link to="/notes" className="subtle">All notes</Link></div>
+        {!notes.data?.length ? <p className="muted" style={{ margin: 0 }}>{notes.isPending ? 'Loading…' : 'No notes yet.'}</p> : (
+          <div className="list">{notes.data.map((n) => (
+            <div key={n.id} className="note">
+              <div className="note-meta"><span>{n.noteDate.slice(0, 10)}</span><span className="badge">{NOTE_CATEGORY_LABELS[n.category]}</span>
+                {n.player && <span>#{n.player.jerseyNumber} {n.player.firstName} {n.player.lastName}</span>}</div>
+              <div className="note-body">{n.body}</div>
+            </div>
+          ))}</div>
+        )}
+      </section>
     </div>
   );
 }

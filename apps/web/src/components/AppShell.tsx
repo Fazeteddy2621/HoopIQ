@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { Icon, type IconName } from './Icon.tsx';
 import { Brand } from './Logo.tsx';
 import { useTeam } from '../lib/session.tsx';
@@ -7,18 +7,23 @@ import { SyncStatus } from './SyncStatus.tsx';
 /**
  * Primary navigation. Sections are added here as each build phase delivers
  * working functionality — the app never shows inert placeholder pages.
- * Planned: Statistics, Notes (Phase 3), HoopIQ (Phase 4+).
+ * Planned: HoopIQ (Phase 4+). On iPhone the bottom bar holds the most-used sections and
+ * the rest live under "More".
  */
 export const NAV: { to: string; label: string; icon: IconName; mobile: boolean }[] = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', mobile: true },
-  { to: '/roster', label: 'Roster', icon: 'roster', mobile: true },
+  { to: '/roster', label: 'Roster', icon: 'roster', mobile: false },
   { to: '/live', label: 'Live Game', icon: 'live', mobile: true },
   { to: '/games', label: 'Games', icon: 'games', mobile: true },
-  { to: '/settings', label: 'Settings', icon: 'settings', mobile: true },
+  { to: '/stats', label: 'Statistics', icon: 'stats', mobile: true },
+  { to: '/notes', label: 'Notes', icon: 'notes', mobile: false },
+  { to: '/settings', label: 'Settings', icon: 'settings', mobile: false },
 ];
+const MOBILE_MORE = ['/roster', '/notes', '/settings', '/more'];
 
 export function AppShell() {
   const { team, season } = useTeam();
+  const { pathname } = useLocation();
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Sidebar">
@@ -49,9 +54,12 @@ export function AppShell() {
         {NAV.filter((n) => n.mobile).map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'}>
             <Icon name={n.icon} />
-            {n.label}
+            {n.to === '/stats' ? 'Stats' : n.to === '/' ? 'Home' : n.label}
           </NavLink>
         ))}
+        <NavLink to="/more" className={() => (MOBILE_MORE.some((p) => pathname.startsWith(p)) || pathname.startsWith('/players') ? 'active' : '')}>
+          <Icon name="more" />More
+        </NavLink>
       </nav>
     </div>
   );

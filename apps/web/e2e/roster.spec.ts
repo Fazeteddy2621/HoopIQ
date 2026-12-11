@@ -34,8 +34,13 @@ test('sign up, create team, manage roster', async ({ page }, info) => {
   const isPhone = info.project.name === 'iphone';
   await expect(page.locator(isPhone ? '.bottom-nav' : '.sidebar')).toBeVisible();
   await expect(page.locator(isPhone ? '.sidebar' : '.bottom-nav')).toBeHidden();
-  await page.locator(isPhone ? '.bottom-nav' : '.sidebar').getByRole('link', { name: 'Roster' }).click();
-  await expect(page.getByRole('heading', { name: 'Roster' })).toBeVisible();
+  if (isPhone) {
+    await page.locator('.bottom-nav').getByRole('link', { name: 'More' }).click();
+    await page.getByRole('navigation', { name: 'More sections' }).getByRole('link', { name: 'Roster' }).click();
+  } else {
+    await page.locator('.sidebar').getByRole('link', { name: 'Roster' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Roster', exact: true })).toBeVisible();
 
   await addPlayer(page, 'Maya', 'Lopez', '23', 'PG');
   await expect(page.getByRole('main').getByText('Maya Lopez', { exact: true })).toBeVisible();

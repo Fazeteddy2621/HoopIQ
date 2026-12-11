@@ -63,3 +63,45 @@ export async function deviceWritesSettled(page: Page) {
     };
   }));
 }
+
+type Ev = { type: string; player?: number; value?: number; turnoverType?: string; period?: number };
+let seq = 0;
+/**
+ * Seeds a FINAL game through the real sync API (same path the tracker uses), with players #1–#5 starting.
+ * `player` is the jersey number seeded by `seedPlayers`.
+ */
+export async function seedFinalGame(page: Page, teamId: string, opponent: string, day: string, events: Ev[]) {
+  const team = (await (await page.request.get(`/api/teams/${teamId}`)).json()).team;
+  const roster = (await (await page.request.get(`/api/teams/${teamId}/players`)).json()).players as { id: string; jerseyNumber: string }[];
+  const pid = (n: number) => roster.find((p) => p.jerseyNumber === String(n))!.id;
+  const id = crypto.randomUUID();
+  const t0 = Date.parse(`${day}T18:00:00Z`);
+  const at = () => new Date(t0 + ++seq * 1000).toISOString();
+  const op = (o: object) => ({ opId: crypto.randomUUID(), createdAt: at(), ...o });
+  const ev = (e: Ev) => ({
+    id: crypto.randomUUID(), gameId: id, type: e.type, playerId: e.player ? pid(e.player) : null, period: e.period ?? 1, clockMs: 300000,
+    recordedAt: at(), value: e.value ?? null, turnoverType: e.turnoverType ?? null, team: null, correctsEventId: null, source: 'live',
+  });
+  const settings = { periods: 4, periodMinutes: 8, overtimeMinutes: 4, foulLimit: 5 };
+  const ops = [
+    op({ kind: 'game.create', game: {
+      id, teamId, seasonId: team.currentSeasonId, opponent, scheduledAt: `${day}T18:00:00.000Z`, location: 'Home gym', homeAway: 'home', info: null, settings,
+      roster: roster.slice(0, 6).map((p) => ({ playerId: p.id, starter: Number(p.jerseyNumber) <= 5, jerseyNumber: p.jerseyNumber })),
+    } }),
+    ...[1, 2, 3, 4, 5].map((n) => op({ kind: 'event.record', confirmFinal: false, event: { ...ev({ type: 'SUB_IN', player: n }), clockMs: 480000 } })),
+    ...events.map((e) => op({ kind: 'event.record', confirmFinal: false, event: ev(e) })),
+    op({ kind: 'game.state', gameId: id, clock: { period: 4, clockMs: 0, running: false, anchorAt: 0 }, status: 'final' }),
+  ];
+  const r = await page.request.post('/api/sync', { data: { ops } });
+  expect(r.status()).toBe(200);
+  const results = (await r.json()).results as { status: string; message?: string }[];
+  expect(results.filter((x) => x.status === 'rejected')).toEqual([]);
+  return id;
+}
+
+/** Reads a file the page downloaded. */
+export async function readDownload(page: Page, trigger: () => Promise<unknown>) {
+  const [d] = await Promise.all([page.waitForEvent('download'), trigger()]);
+  const fs = await import('node:fs/promises');
+  return { name: d.suggestedFilename(), text: (await fs.readFile((await d.path())!)).toString('utf8') };
+}

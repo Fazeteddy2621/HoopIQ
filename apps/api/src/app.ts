@@ -11,6 +11,8 @@ import teamRoutes from './routes/teams.ts';
 import playerRoutes from './routes/players.ts';
 import gameRoutes from './routes/games.ts';
 import syncRoutes from './routes/sync.ts';
+import statsRoutes from './routes/stats.ts';
+import noteRoutes from './routes/notes.ts';
 
 export type AppConfig = typeof defaultConfig;
 export interface AppDeps { db: DB; config: AppConfig }
@@ -56,6 +58,8 @@ export async function buildApp(overrides: Partial<AppConfig> = {}) {
     await playerRoutes(api, deps);
     await gameRoutes(api, deps);
     await syncRoutes(api, deps);
+    await statsRoutes(api, deps);
+    await noteRoutes(api, deps);
   }, { prefix: '/api' });
 
   app.addHook('onClose', async () => { await sql.end(); });

@@ -144,6 +144,8 @@ export function useSyncEngine(enabled: boolean) {
   useEffect(() => onApplied(() => {
     void qc.invalidateQueries({ queryKey: ['games'] });
     void qc.invalidateQueries({ queryKey: ['player'] });
+    void qc.invalidateQueries({ queryKey: ['stats'] });
+    void qc.invalidateQueries({ queryKey: ['notes'] });
   }), [qc]);
   useEffect(() => {
     if (!enabled) return;

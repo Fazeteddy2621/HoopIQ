@@ -1,6 +1,6 @@
 import {
   gameEventSchema, type GameEvent, type GameEventType, type TurnoverType, type ClockState, type SyncOp,
-  type GameCreate, type NoteCreate, initialClock, periodConfig,
+  type GameCreate, type NoteCreate, type GameMeta, initialClock, periodConfig,
 } from '@hoopiq/shared';
 import { db, type LocalGame, type LocalRosterEntry } from './db.ts';
 import { scheduleFlush } from './sync.ts';
@@ -141,6 +141,21 @@ export async function saveGameState(gameId: string, clock: ClockState, status?: 
     } else {
       await enqueue(gameId, { kind: 'game.state', gameId, clock, ...(status ? { status } : {}) });
     }
+  });
+  scheduleFlush();
+}
+
+/**
+ * Edit a game's details (opponent, date, location, home/away). Sent with the version it was based on:
+ * if another device changed the game first, the server rejects it as a conflict (never overwrites silently).
+ * The local version is bumped so several edits queued offline apply in order.
+ */
+export async function editGameMeta(gameId: string, patch: GameMeta) {
+  await db.transaction('rw', tables(), async () => {
+    const g = await db.games.get(gameId);
+    if (!g) return;
+    await db.games.update(gameId, { ...patch, version: g.version + 1, localUpdatedAt: Date.now() });
+    await enqueue(gameId, { kind: 'game.meta', gameId, baseVersion: g.version, patch });
   });
   scheduleFlush();
 }

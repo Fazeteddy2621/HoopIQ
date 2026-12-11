@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { formatMinutes, NOTE_CATEGORY_LABELS, periodLabel, formatClock } from '@hoopiq/shared';
+import { formatMinutes, NOTE_CATEGORY_LABELS, periodLabel, formatClock, boxScoreCsv } from '@hoopiq/shared';
 import { useLocalGame, useLiveState } from '../lib/useGame.ts';
-import { setMinutesOverride } from '../lib/gameStore.ts';
+import { setMinutesOverride, editGameMeta } from '../lib/gameStore.ts';
+import { localGameStats, nameLookup, downloadCsv, fileSafe } from '../lib/stats.ts';
+import { NoteModal } from '../components/Notes.tsx';
+import { usePlayerOptions, useGameOptions } from './NotesPage.tsx';
+import type { LocalGame } from '../lib/db.ts';
 import { db } from '../lib/db.ts';
 import { api, errorMessage } from '../lib/api.ts';
 import { useTeam } from '../lib/session.tsx';
@@ -22,6 +26,9 @@ export function GamePage() {
   const qc = useQueryClient();
   const [minutesFor, setMinutesFor] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'edit' | 'delete' | null>(null);
+  const [modal, setModal] = useState<'details' | 'note' | null>(null);
+  const playerOptions = usePlayerOptions(team?.id);
+  const gameOptions = useGameOptions(team?.id);
   const live = useLiveState(data.game, data.events, Date.now());
 
   if (data.loading) return <div className="page"><p className="muted">Loading…</p></div>;
@@ -47,6 +54,15 @@ export function GamePage() {
           <div className="game-score" style={{ fontSize: 40 }} data-testid="final-score">{live.box.ourScore}–{live.box.oppScore}</div>
           {r && <div className={`result-${r.toLowerCase()}`}>{r === 'W' ? 'Win' : r === 'L' ? 'Loss' : 'Tie'}</div>}
         </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} className="no-print">
+          {g.status === 'final' && (
+            <>
+              <Link className="btn btn-ghost" to={`/reports/game/${g.id}`}><Icon name="report" />Report</Link>
+              <button className="btn btn-ghost" onClick={() => downloadCsv(`${fileSafe(`${g.scheduledAt.slice(0, 10)} ${g.opponent}`)}-box-score.csv`, boxScoreCsv(localGameStats(g, data.events), nameLookup(g.roster)))}><Icon name="download" />CSV</button>
+            </>
+          )}
+          {canEdit && <button className="btn btn-ghost" onClick={() => setModal('details')}><Icon name="edit" />Details</button>}
+        </div>
         {canEdit && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {g.status === 'final'
@@ -69,7 +85,7 @@ export function GamePage() {
       <div className="grid grid-2">
         <section className="card"><div className="card-head"><h2>Turnovers</h2><span className="subtle">{live.box.team.tov} total · {live.box.unattributed.tov} team</span></div><TurnoverBreakdown line={live.box.team} /></section>
         <section className="card">
-          <div className="card-head"><h2>Notes</h2></div>
+          <div className="card-head"><h2>Notes</h2>{canEdit && <button className="btn btn-ghost btn-sm" onClick={() => setModal('note')}><Icon name="plus" size={16} />Add note</button>}</div>
           {data.notes.length === 0 ? <p className="muted" style={{ margin: 0 }}>No notes for this game.</p> : (
             <div className="list">{data.notes.map((n) => (
               <div key={n.id} className="list-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
@@ -81,6 +97,8 @@ export function GamePage() {
         </section>
       </div>
 
+      {modal === 'details' && <GameDetailsModal game={g} onClose={() => setModal(null)} onSaved={() => { setModal(null); toast('Game details saved'); }} />}
+      {modal === 'note' && team && <NoteModal teamId={team.id} players={playerOptions} games={gameOptions} defaults={{ gameId: g.id }} onClose={() => setModal(null)} />}
       {editingPlayer && (
         <MinutesModal name={`#${editingPlayer.jerseyNumber} ${editingPlayer.firstName} ${editingPlayer.lastName}`}
           derived={live.minutes.minutesMs.get(editingPlayer.playerId) ?? 0} overridden={editingPlayer.minutesOverrideMs != null}
@@ -131,6 +149,47 @@ function MinutesModal({ name, derived, overridden, onSave, onClose }: { name: st
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-primary" onClick={() => onSave((Number(min || 0) * 60 + Math.min(59, Number(sec || 0))) * 1000)}>Save</button>
       </div>
+    </Modal>
+  );
+}
+
+const toLocalInput = (iso: string) => {
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
+/** Edit opponent / date / location / home-away. Works offline; conflicts with another device's edit are reported, never overwritten. */
+function GameDetailsModal({ game, onClose, onSaved }: { game: LocalGame; onClose: () => void; onSaved: () => void }) {
+  const [opponent, setOpponent] = useState(game.opponent);
+  const [when, setWhen] = useState(toLocalInput(game.scheduledAt));
+  const [location, setLocation] = useState(game.location ?? '');
+  const [homeAway, setHomeAway] = useState(game.homeAway);
+  const [error, setError] = useState('');
+  return (
+    <Modal title="Game details" onClose={onClose}>
+      <form style={{ display: 'grid', gap: 12 }} onSubmit={async (e) => {
+        e.preventDefault();
+        if (!opponent.trim()) { setError('Opponent is required.'); return; }
+        if (!when || Number.isNaN(new Date(when).getTime())) { setError('Enter a valid date and time.'); return; }
+        await editGameMeta(game.id, { opponent: opponent.trim(), scheduledAt: new Date(when).toISOString(), location: location.trim() || null, homeAway });
+        onSaved();
+      }}>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <div className="form-grid">
+          <div className="field full"><label htmlFor="gd-opp">Opponent</label><input id="gd-opp" className="input" value={opponent} onChange={(e) => setOpponent(e.target.value)} maxLength={80} /></div>
+          <div className="field"><label htmlFor="gd-when">Date & time</label><input id="gd-when" type="datetime-local" className="input" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
+          <div className="field"><label htmlFor="gd-ha">Home / away</label>
+            <select id="gd-ha" className="input" value={homeAway} onChange={(e) => setHomeAway(e.target.value as typeof homeAway)}>
+              <option value="home">Home</option><option value="away">Away</option><option value="neutral">Neutral</option>
+            </select>
+          </div>
+          <div className="field full"><label htmlFor="gd-loc">Location</label><input id="gd-loc" className="input" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} /></div>
+        </div>
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-primary">Save details</button>
+        </div>
+      </form>
     </Modal>
   );
 }

@@ -14,6 +14,10 @@ import { GamePage } from './pages/GamePage.tsx';
 import { LiveGamePage } from './pages/LiveGamePage.tsx';
 import { LiveRedirect } from './pages/LiveRedirect.tsx';
 import { useSyncEngine } from './lib/sync.ts';
+import { StatsPage } from './pages/StatsPage.tsx';
+import { NotesPage } from './pages/NotesPage.tsx';
+import { MorePage } from './pages/MorePage.tsx';
+import { SeasonReportPage, PlayerReportPage, GameReportPage } from './pages/ReportPages.tsx';
 
 const Boot = () => <div className="boot" aria-label="Loading"><LogoMark size={56} /></div>;
 
@@ -25,6 +29,11 @@ function TeamGate() {
     <Routes>
       {/* The live tracker is full-screen (no sidebar) for maximum space on iPad. */}
       <Route path="games/:id/live" element={<LiveGamePage />} />
+      {/* Printable reports: no app chrome. */}
+      <Route path="reports/season" element={<SeasonReportPage />} />
+      <Route path="reports/player/:id" element={<PlayerReportPage />} />
+      <Route path="reports/game/:id" element={<GameReportPage />} />
+      <Route path="reports/game/:id/player/:playerId" element={<GameReportPage />} />
       <Route element={<AppShell />}>
         <Route path="live" element={<LiveRedirect />} />
         <Route path="games" element={<GamesPage />} />
@@ -34,6 +43,9 @@ function TeamGate() {
         <Route path="roster" element={<RosterPage />} />
         <Route path="players/:id" element={<PlayerPage />} />
         <Route path="settings" element={<SettingsPage key={team.id} />} />
+        <Route path="stats" element={<StatsPage />} />
+        <Route path="notes" element={<NotesPage />} />
+        <Route path="more" element={<MorePage />} />
         <Route path="*" element={<div className="page empty"><h3>Page not found</h3><Link to="/">Go to dashboard</Link></div>} />
       </Route>
     </Routes>

@@ -7,7 +7,7 @@ A basketball statistics, live-game tracking, and video-analysis platform for coa
 the **Basketball Tracker** (rosters, live games, stats) and **HoopIQ** (video analysis, reports,
 player development).
 
-> **Status: Phase 2 (live Basketball Tracker) complete.** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
+> **Status: Phase 3 (season management) complete.** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
 > honest checklist of what works, what's tested, and what is not built yet.
 
 ## What works today
@@ -32,6 +32,18 @@ player development).
   and changes that the server refuses (e.g. editing a final game) are held for your decision
 - Game end → final box score with period scores, turnover breakdown, notes; corrections to a final
   game require explicit confirmation; games list and dashboard record (W–L, win %, PPG)
+- **Statistics**: team analytics (record, win %, points for/against, rebounds, assists, turnovers,
+  steals, blocks, FG/3P/FT % with makes-attempts), points-by-game trend chart, sortable player
+  leaderboard (per game or totals), scoring by period, turnovers by type and player, player-vs-player
+  and game-vs-game comparison; filter by season or all seasons
+- **Player profiles**: season line, scoring trend, game-by-game log, coaching notes
+- **Game history**: edit a game's details (opponent, date, location) offline-safe, add game notes
+- **Notes**: search (word and partial text), filter by category, player, game and date; create
+  (works offline), edit (conflict-checked), delete
+- **Reports** (print or Save as PDF, HoopIQ-branded): team season report (incl. quarter and
+  turnover reports), team game report, player season report, player game report
+- **CSV exports**: season stats, turnovers, box score, player game log, notes
+- Dashboard: team averages, recent player performances, recent notes
 
 ## Quick start
 

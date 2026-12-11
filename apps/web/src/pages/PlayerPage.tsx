@@ -8,6 +8,7 @@ import type { Player } from '../lib/types.ts';
 import { Icon } from '../components/Icon.tsx';
 import { PlayerForm, type PlayerFormValues } from '../components/PlayerForm.tsx';
 import { ConfirmModal } from '../components/Modal.tsx';
+import { PlayerSeasonSection, PlayerNotesSection } from '../components/PlayerSections.tsx';
 
 export function PlayerPage() {
   const { id } = useParams();
@@ -70,14 +71,12 @@ export function PlayerPage() {
         )}
       </div>
 
-      <div className="grid grid-2">
+      <PlayerSeasonSection player={p} />
+      <div className="grid grid-2" style={{ marginTop: 16 }}>
+        <PlayerNotesSection player={p} canEdit={canEdit} />
         <section className="card">
-          <div className="card-head"><h2>Season statistics</h2></div>
-          <p className="muted" style={{ margin: 0 }}>No tracked games yet. Statistics appear here once games are recorded in the live tracker.</p>
-        </section>
-        <section className="card">
-          <div className="card-head"><h2>Notes</h2></div>
-          {p.notes ? <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{p.notes}</p> : <p className="muted" style={{ margin: 0 }}>No notes.</p>}
+          <div className="card-head"><h2>Profile notes</h2></div>
+          {p.notes ? <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{p.notes}</p> : <p className="muted" style={{ margin: 0 }}>None. Add background (strengths, role, medical info) with Edit.</p>}
         </section>
       </div>
 

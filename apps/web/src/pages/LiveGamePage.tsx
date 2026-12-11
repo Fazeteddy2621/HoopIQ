@@ -22,7 +22,7 @@ import { BoxScoreTable } from '../components/BoxScore.tsx';
 const TEAM = 'team' as const;
 type Selection = string | typeof TEAM;
 
-const EVENT_LABEL: Record<GameEventType, string> = {
+export const EVENT_LABEL: Record<GameEventType, string> = {
   FG2_MADE: '2PT made', FG2_MISS: '2PT miss', FG3_MADE: '3PT made', FG3_MISS: '3PT miss', FT_MADE: 'FT made', FT_MISS: 'FT miss',
   OREB: 'Off. rebound', DREB: 'Def. rebound', AST: 'Assist', STL: 'Steal', BLK: 'Block', TOV: 'Turnover', PF: 'Foul',
   OPP_SCORE: 'Opponent scored', SCORE_ADJUST: 'Score correction', SUB_IN: 'Checked in', SUB_OUT: 'Checked out',
@@ -333,7 +333,7 @@ function Tracker({ game, events }: { game: LocalGame; events: GameEvent[] }) {
   );
 }
 
-function describe(e: GameEvent, roster: Map<string, LocalRosterEntry>) {
+export function describe(e: GameEvent, roster: Map<string, LocalRosterEntry>) {
   const p = e.playerId ? roster.get(e.playerId) : null;
   const who = p ? `#${p.jerseyNumber} ${p.firstName}` : 'Team';
   if (e.type === 'OPP_SCORE') return `Opponent +${e.value}`;

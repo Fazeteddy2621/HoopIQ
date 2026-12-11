@@ -19,6 +19,11 @@ const paths: Record<string, string> = {
   sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   chevron: 'M9 18l6-6-6-6',
+  download: 'M12 3v12M7 10l5 5 5-5M4 21h16',
+  report: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7M9 8h2',
+  print: 'M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 export type IconName = keyof typeof paths;
 export function Icon({ name, size }: { name: IconName; size?: number }) {

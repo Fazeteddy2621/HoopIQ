@@ -47,6 +47,7 @@ export const gameMetaSchema = z.object({
   homeAway: homeAwaySchema.optional(),
   info: z.string().max(2000).nullable().optional(),
 });
+export type GameMeta = z.infer<typeof gameMetaSchema>;
 
 export const NOTE_CATEGORIES = [
   'offense', 'defense', 'rebounding', 'ball_handling', 'effort', 'team_chemistry', 'player_observation', 'general',

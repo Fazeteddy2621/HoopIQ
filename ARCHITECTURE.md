@@ -57,6 +57,19 @@ carries its own `op_id` recorded in `sync_ops`.
 The live tracker computes box scores locally (works offline); the server uses the same functions
 for history and season analytics. No drift between the two.
 
+Season statistics (`packages/shared/src/season.ts`): `gameStats()` turns one game's event log into
+box score, minutes and period scoring; `seasonStats()` aggregates **final games only**. A player gets
+a game played when they logged minutes or any stat (dressed-but-did-not-play doesn't count). The API
+(`GET /teams/:id/stats`, `GET /players/:id/stats`) loads a season's final games and runs these
+functions; responses are cached on the device for offline viewing and refetched after every sync.
+
+### Reports and exports
+- **Reports** are routes outside the app shell (`/reports/...`) with a print stylesheet; "Print /
+  Save as PDF" opens the system print dialog. Game reports are built from the on-device copy, so they
+  work offline. Charts in reports are drawn at a fixed width so they print at the right size.
+- **CSV** is generated in the browser from the same data (`packages/shared/src/csv.ts`), so exports
+  work offline. Text cells that a spreadsheet would run as a formula are neutralised.
+
 ### 4. Authorization by team membership
 Every data route resolves the team and checks `team_members` (owner / coach / viewer). Requests for
 teams the user does not belong to return **404** so other users' data isn't even confirmed to exist.
