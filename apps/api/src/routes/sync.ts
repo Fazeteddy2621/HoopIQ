@@ -3,7 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { syncRequestSchema, type SyncOp, type SyncResult } from '@hoopiq/shared';
 import type { AppDeps } from '../app.ts';
 import type { DB } from '../db/client.ts';
-import { games, gameEvents, gamePlayers, players, seasons, syncOps, eventAudit, notes } from '../db/schema.ts';
+import { games, gameEvents, gamePlayers, players, seasons, syncOps, eventAudit, notes, videos } from '../db/schema.ts';
 import { parse } from '../lib/validate.ts';
 import { requireUser, requireTeam } from '../lib/auth.ts';
 import { HttpError } from '../lib/errors.ts';
@@ -179,6 +179,11 @@ async function applyOp(tx: Tx, userId: string, op: SyncOp): Promise<string | nul
         const gm = await tx.query.games.findFirst({ where: and(eq(games.id, n.gameId), eq(games.teamId, n.teamId)) });
         if (!gm) throw new Reject('invalid', 'Game is not on this team');
       }
+      if (n.videoId) {
+        const v = await tx.query.videos.findFirst({ where: and(eq(videos.id, n.videoId), eq(videos.teamId, n.teamId)) });
+        if (!v) throw new Reject('invalid', 'Video is not on this team');
+      }
+      if ((n.videoId === null) !== (n.videoMs === null)) throw new Reject('invalid', 'A video note needs both the video and the time');
       await tx.insert(notes).values({ ...n, authorId: userId }).onConflictDoNothing();
       return n.gameId;
     }

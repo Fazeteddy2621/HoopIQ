@@ -13,6 +13,7 @@ const listQuery = z.object({
   category: z.enum(NOTE_CATEGORIES).optional(),
   playerId: z.uuid().optional(),
   gameId: z.uuid().optional(),
+  videoId: z.uuid().optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -46,6 +47,7 @@ export default async function noteRoutes(app: FastifyInstance, { db }: AppDeps) 
     if (f.category) where.push(eq(notes.category, f.category));
     if (f.playerId) where.push(eq(notes.playerId, f.playerId));
     if (f.gameId) where.push(eq(notes.gameId, f.gameId));
+    if (f.videoId) where.push(eq(notes.videoId, f.videoId));
     if (f.from) where.push(gte(notes.noteDate, f.from));
     if (f.to) where.push(lte(notes.noteDate, f.to));
     const rows = await db

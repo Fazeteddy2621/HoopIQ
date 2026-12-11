@@ -13,8 +13,19 @@ import gameRoutes from './routes/games.ts';
 import syncRoutes from './routes/sync.ts';
 import statsRoutes from './routes/stats.ts';
 import noteRoutes from './routes/notes.ts';
+import videoRoutes from './routes/videos.ts';
+import { createStorage, type Storage } from './video/storage.ts';
+import { createVideoQueue, type VideoQueue } from './video/queue.ts';
+import { startVideoWorker } from './video/worker.ts';
 
 export type AppConfig = typeof defaultConfig;
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Video storage + queue, exposed for the worker entry point and tests. */
+    videoDeps: { db: DB; config: AppConfig; storage: Storage; queue: VideoQueue };
+  }
+}
 export interface AppDeps { db: DB; config: AppConfig }
 
 export async function buildApp(overrides: Partial<AppConfig> = {}) {
@@ -48,6 +59,11 @@ export async function buildApp(overrides: Partial<AppConfig> = {}) {
   });
 
   const deps: AppDeps = { db, config };
+  const storage = createStorage(config);
+  const queue = createVideoQueue(config);
+  const worker = config.videoWorker === 'embedded'
+    ? await startVideoWorker({ db, config, storage }, queue, (m) => app.log.info(m))
+    : null;
   await app.register(async (api) => {
     api.get('/health', async () => {
       await sql`select 1`;
@@ -60,8 +76,14 @@ export async function buildApp(overrides: Partial<AppConfig> = {}) {
     await syncRoutes(api, deps);
     await statsRoutes(api, deps);
     await noteRoutes(api, deps);
+    await videoRoutes(api, { ...deps, storage, queue });
   }, { prefix: '/api' });
 
-  app.addHook('onClose', async () => { await sql.end(); });
+  app.addHook('onClose', async () => {
+    await worker?.close();
+    await queue.close();
+    await sql.end();
+  });
+  app.decorate('videoDeps', { db, config, storage, queue });
   return app;
 }

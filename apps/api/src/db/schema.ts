@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  pgTable, uuid, text, integer, boolean, jsonb, date, index, uniqueIndex, primaryKey, pgEnum, check, customType,
+  pgTable, uuid, text, integer, bigint, real, boolean, jsonb, date, index, uniqueIndex, primaryKey, pgEnum, check, customType,
 } from 'drizzle-orm/pg-core';
 import { GAME_EVENT_TYPES, TURNOVER_TYPES, EVENT_SOURCES, POSITIONS, NOTE_CATEGORIES, type GameSettings, type ClockState } from '@hoopiq/shared';
 
@@ -196,8 +196,8 @@ export const notes = pgTable('notes', {
   /** Game clock position, for quick notes during live games. */
   period: integer('period'),
   clockMs: integer('clock_ms'),
-  /** Video association (video table arrives in Phase 4). */
-  videoId: uuid('video_id'),
+  /** Timestamp note on a video: removing the video keeps the note and drops the link. */
+  videoId: uuid('video_id').references(() => videos.id, { onDelete: 'set null' }),
   videoMs: integer('video_ms'),
   authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
   version: integer('version').notNull().default(1),
@@ -207,5 +207,105 @@ export const notes = pgTable('notes', {
   index('notes_team_date_idx').on(t.teamId, t.noteDate),
   index('notes_player_idx').on(t.playerId),
   index('notes_game_idx').on(t.gameId),
+  index('notes_video_idx').on(t.videoId),
   index('notes_search_idx').using('gin', sql`to_tsvector('english', ${t.body})`),
+]);
+
+// ───────────────────────── Video (HoopIQ) ─────────────────────────
+
+export const videoStatus = pgEnum('video_status', ['uploading', 'queued', 'processing', 'ready', 'failed']);
+export const jobStatus = pgEnum('job_status', ['queued', 'running', 'complete', 'failed']);
+
+/** Contact-sheet thumbnails: `count` frames, `interval` ms apart, tiled `cols` wide in one JPEG. */
+export interface SpriteInfo { intervalMs: number; count: number; cols: number; rows: number; width: number; height: number }
+/** A stretch of the recording that looks like a stoppage. Only ever a suggestion: a person confirms quarters. */
+export interface BreakSuggestion { startMs: number; endMs: number; signals: ('black' | 'frozen' | 'silent')[] }
+
+export const videos = pgTable('videos', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  gameId: uuid('game_id').references(() => games.id, { onDelete: 'set null' }),
+  title: text('title').notNull(),
+  originalFilename: text('original_filename').notNull(),
+  contentType: text('content_type').notNull(),
+  sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
+  /** File.lastModified from the uploading device: with name + size, identifies the same file when resuming. */
+  fileLastModified: bigint('file_last_modified', { mode: 'number' }),
+  partSize: integer('part_size').notNull(),
+  partCount: integer('part_count').notNull(),
+  status: videoStatus('status').notNull().default('uploading'),
+  storageKey: text('storage_key'),
+  posterKey: text('poster_key'),
+  spriteKey: text('sprite_key'),
+  sprite: jsonb('sprite').$type<SpriteInfo>(),
+  /** H.264 playback copy, only made when the original will not play in browsers. The original is always kept. */
+  proxyKey: text('proxy_key'),
+  durationMs: integer('duration_ms'),
+  width: integer('width'),
+  height: integer('height'),
+  videoCodec: text('video_codec'),
+  audioCodec: text('audio_codec'),
+  fps: real('fps'),
+  /** Recording start from the file's metadata (if the camera wrote one). */
+  recordedAt: ts('recorded_at'),
+  /** Wall-clock time of video position 0, used to place tracked game events on the timeline. */
+  videoStartAt: ts('video_start_at'),
+  breakSuggestions: jsonb('break_suggestions').$type<BreakSuggestion[]>(),
+  error: text('error'),
+  uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+  /** The uploader confirmed they may store this footage (it can include minors). */
+  consentAt: ts('consent_at').notNull(),
+  uploadedAt: ts('uploaded_at'),
+  readyAt: ts('ready_at'),
+  version: integer('version').notNull().default(1),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index('videos_team_idx').on(t.teamId, t.createdAt), index('videos_game_idx').on(t.gameId)]);
+
+export const videoUploadParts = pgTable('video_upload_parts', {
+  videoId: uuid('video_id').notNull().references(() => videos.id, { onDelete: 'cascade' }),
+  partNumber: integer('part_number').notNull(),
+  size: integer('size').notNull(),
+  sha256: text('sha256').notNull(),
+  receivedAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.videoId, t.partNumber] })]);
+
+/** Persistent processing job: the source of truth for the Processing Center (the queue only delivers work). */
+export const videoJobs = pgTable('video_jobs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  videoId: uuid('video_id').notNull().references(() => videos.id, { onDelete: 'cascade' }),
+  status: jobStatus('status').notNull().default('queued'),
+  stage: text('stage').notNull().default('queued'),
+  /** 0..1 across the whole job. */
+  progress: real('progress').notNull().default(0),
+  etaSeconds: integer('eta_seconds'),
+  error: text('error'),
+  attempts: integer('attempts').notNull().default(0),
+  queuedAt: createdAt(),
+  startedAt: ts('started_at'),
+  finishedAt: ts('finished_at'),
+  updatedAt: updatedAt(),
+}, (t) => [index('video_jobs_video_idx').on(t.videoId, t.queuedAt)]);
+
+/** A long recording divided into analysis segments (analysed in Phase 5; timestamps stay in original-video ms). */
+export const videoSegments = pgTable('video_segments', {
+  videoId: uuid('video_id').notNull().references(() => videos.id, { onDelete: 'cascade' }),
+  index: integer('index').notNull(),
+  startMs: integer('start_ms').notNull(),
+  endMs: integer('end_ms').notNull(),
+  analysisStatus: text('analysis_status').$type<'pending' | 'running' | 'complete' | 'failed'>().notNull().default('pending'),
+}, (t) => [primaryKey({ columns: [t.videoId, t.index] })]);
+
+/** Quarter / overtime boundaries on a video, always set or confirmed by a person. */
+export const videoPeriods = pgTable('video_periods', {
+  videoId: uuid('video_id').notNull().references(() => videos.id, { onDelete: 'cascade' }),
+  period: integer('period').notNull(),
+  startMs: integer('start_ms').notNull(),
+  endMs: integer('end_ms'),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: updatedAt(),
+}, (t) => [
+  primaryKey({ columns: [t.videoId, t.period] }),
+  check('video_periods_period_ck', sql`${t.period} between 1 and 20`),
+  check('video_periods_range_ck', sql`${t.startMs} >= 0 and (${t.endMs} is null or ${t.endMs} > ${t.startMs})`),
 ]);

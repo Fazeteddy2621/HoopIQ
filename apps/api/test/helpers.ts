@@ -1,10 +1,11 @@
 import { buildApp } from '../src/app.ts';
 import { TEST_DB } from './global-setup.ts';
 
-export type App = Awaited<ReturnType<typeof buildApp>>;
+// Not Awaited<>: a Fastify instance is itself thenable, which Awaited would unwrap.
+export type App = ReturnType<typeof buildApp> extends Promise<infer T> ? T : never;
 
-export async function makeApp() {
-  return buildApp({ databaseUrl: TEST_DB, logLevel: 'silent', cookieSecure: false });
+export async function makeApp(overrides: Parameters<typeof buildApp>[0] = {}) {
+  return buildApp({ databaseUrl: TEST_DB, logLevel: 'silent', cookieSecure: false, queuePrefix: `hoopiq-test-${process.pid}`, ...overrides });
 }
 
 let counter = 0;
@@ -18,7 +19,7 @@ export async function makeClient(app: App) {
     const r = await app.inject({ method, url: `/api${url}`, payload: payload as object, cookies: { hoopiq_session: cookie.value } });
     return { status: r.statusCode, body: r.body ? JSON.parse(r.body) : null };
   };
-  return { email, call, user: JSON.parse(res.body).user as { id: string } };
+  return { email, call, cookie: cookie.value, user: JSON.parse(res.body).user as { id: string } };
 }
 
 export async function makeTeam(client: Awaited<ReturnType<typeof makeClient>>, name = 'Eagles') {

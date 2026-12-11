@@ -15,6 +15,13 @@
       "when": 1797017935371,
       "tag": "0001_game_clock_updated",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797021576228,
+      "tag": "0002_fixed_skreet",
+      "breakpoints": true
     }
   ]
 }

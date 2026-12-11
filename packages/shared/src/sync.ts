@@ -67,6 +67,9 @@ export const noteCreateSchema = z.object({
   noteDate: z.iso.date(),
   period: z.int().min(1).max(20).nullable().default(null),
   clockMs: z.int().min(0).nullable().default(null),
+  /** Timestamp note on a recording: position in the original video, in ms. */
+  videoId: z.uuid().nullable().default(null),
+  videoMs: z.int().min(0).nullable().default(null),
 });
 export type NoteCreate = z.infer<typeof noteCreateSchema>;
 
