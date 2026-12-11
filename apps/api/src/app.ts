@@ -13,7 +13,7 @@ import playerRoutes from './routes/players.ts';
 export type AppConfig = typeof defaultConfig;
 export interface AppDeps { db: DB; config: AppConfig }
 
-export async function buildApp(overrides: Partial<AppConfig> = {}): Promise<FastifyInstance & { closeDb: () => Promise<void> }> {
+export async function buildApp(overrides: Partial<AppConfig> = {}) {
   const config = { ...defaultConfig, ...overrides };
   const { db, sql } = createDb(config.databaseUrl);
   const app = Fastify({
