@@ -3,7 +3,7 @@ import { makeApp, makeClient, makeTeam, type App } from './helpers.ts';
 
 let app: App;
 beforeAll(async () => { app = await makeApp(); });
-afterAll(async () => { await app.close(); await app.closeDb(); });
+afterAll(async () => { await app.close(); });
 
 describe('auth', () => {
   it('registers, reads the session, logs out', async () => {

@@ -7,7 +7,6 @@ const app = await buildApp();
 
 const shutdown = async () => {
   await app.close();
-  await app.closeDb();
   process.exit(0);
 };
 process.on('SIGINT', shutdown);

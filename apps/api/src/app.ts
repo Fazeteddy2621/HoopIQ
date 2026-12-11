@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
@@ -54,5 +54,6 @@ export async function buildApp(overrides: Partial<AppConfig> = {}) {
     await playerRoutes(api, deps);
   }, { prefix: '/api' });
 
-  return Object.assign(app, { closeDb: () => sql.end() });
+  app.addHook('onClose', async () => { await sql.end(); });
+  return app;
 }

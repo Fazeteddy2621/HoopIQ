@@ -9,7 +9,7 @@ beforeAll(async () => {
   c = await makeClient(app);
   teamId = (await makeTeam(c)).id;
 });
-afterAll(async () => { await app.close(); await app.closeDb(); });
+afterAll(async () => { await app.close(); });
 
 const add = (body: object) => c.call('POST', `/teams/${teamId}/players`, body);
 
