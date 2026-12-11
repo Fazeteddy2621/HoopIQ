@@ -13,7 +13,9 @@
     "test": "npm test -w @hoopiq/shared && npm test -w @hoopiq/api",
     "typecheck": "tsc -p packages/shared && tsc -p apps/api && tsc -p apps/web",
     "db:generate": "npm run db:generate -w @hoopiq/api",
-    "db:migrate": "npm run db:migrate -w @hoopiq/api"
+    "db:migrate": "npm run db:migrate -w @hoopiq/api",
+    "e2e": "npm run e2e -w @hoopiq/web",
+    "icons": "npm run icons -w @hoopiq/web"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

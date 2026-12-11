@@ -1,0 +1,35 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * End-to-end tests run the real API (against a disposable e2e database) and the Vite dev server.
+ * Device projects cover the spec's targets: iPad landscape/portrait, iPhone, and desktop browsers.
+ */
+const E2E_DB = process.env.E2E_DATABASE_URL ?? 'postgres://hoopiq:hoopiq@localhost:5432/hoopiq_e2e';
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  use: { baseURL: 'http://localhost:5174', trace: 'off' },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'ipad-landscape', use: { ...devices['iPad Pro 11 landscape'], browserName: 'chromium' } },
+    { name: 'ipad-portrait', use: { ...devices['iPad Pro 11'], browserName: 'chromium' } },
+    { name: 'iphone', use: { ...devices['iPhone 15 Pro'], browserName: 'chromium' } },
+  ],
+  webServer: [
+    {
+      command: `DATABASE_URL=${E2E_DB} PORT=3101 LOG_LEVEL=warn npx tsx ../api/src/server.ts`,
+      url: 'http://localhost:3101/api/health',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: 'API_URL=http://localhost:3101 npx vite --port 5174 --strictPort',
+      url: 'http://localhost:5174',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
+});
