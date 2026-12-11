@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon.tsx';
 import { PlayerForm, type PlayerFormValues } from '../components/PlayerForm.tsx';
 import { ConfirmModal } from '../components/Modal.tsx';
 import { PlayerSeasonSection, PlayerNotesSection } from '../components/PlayerSections.tsx';
+import { PlayerFilmSection, PlayerAiReportsSection } from '../components/PlayerFilm.tsx';
 
 export function PlayerPage() {
   const { id } = useParams();
@@ -72,6 +73,8 @@ export function PlayerPage() {
       </div>
 
       <PlayerSeasonSection player={p} />
+      <div style={{ marginTop: 16 }}><PlayerFilmSection player={p} /></div>
+      <div style={{ marginTop: 16 }}><PlayerAiReportsSection player={p} canEdit={canEdit} /></div>
       <div className="grid grid-2" style={{ marginTop: 16 }}>
         <PlayerNotesSection player={p} canEdit={canEdit} />
         <section className="card">

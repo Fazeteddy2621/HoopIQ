@@ -119,8 +119,8 @@ export function formatEta(sec: number | null) {
 
 /**
  * The Processing Center's stages (spec §30). "Extracting video" covers storing, metadata,
- * thumbnails, segments, playback copy and break detection. The AI stages are shown as
- * not available until AI analysis is configured (a later phase): nothing pretends to analyse.
+ * thumbnails, segments, playback copy and break detection. The AI stages are greyed out here:
+ * AI analysis is started separately, per video and range, by a coach (see components/AiReview.tsx).
  */
 export const PIPELINE = [
   { key: 'uploading', label: 'Uploading' },

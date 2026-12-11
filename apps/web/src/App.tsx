@@ -19,6 +19,8 @@ import { NotesPage } from './pages/NotesPage.tsx';
 import { MorePage } from './pages/MorePage.tsx';
 import { HoopIQPage, UploadPage, ProcessingPage } from './pages/HoopIQPages.tsx';
 import { VideoPage } from './pages/VideoPage.tsx';
+import { HighlightsPage, ReelEditorPage } from './pages/HighlightsPages.tsx';
+import { AssistantPage } from './pages/AssistantPage.tsx';
 import { UploadProvider } from './lib/uploads.tsx';
 import { SeasonReportPage, PlayerReportPage, GameReportPage } from './pages/ReportPages.tsx';
 
@@ -53,6 +55,9 @@ function TeamGate() {
         <Route path="hoopiq/upload" element={<UploadPage />} />
         <Route path="hoopiq/processing" element={<ProcessingPage />} />
         <Route path="hoopiq/videos/:id" element={<VideoPage />} />
+        <Route path="hoopiq/highlights" element={<HighlightsPage />} />
+        <Route path="hoopiq/highlights/:id" element={<ReelEditorPage />} />
+        <Route path="hoopiq/assistant" element={<AssistantPage />} />
         <Route path="*" element={<div className="page empty"><h3>Page not found</h3><Link to="/">Go to dashboard</Link></div>} />
       </Route>
     </Routes>

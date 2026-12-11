@@ -7,7 +7,7 @@ A basketball statistics, live-game tracking, and video-analysis platform for coa
 the **Basketball Tracker** (rosters, live games, stats) and **HoopIQ** (video analysis, reports,
 player development).
 
-> **Status: Phase 4 (HoopIQ video infrastructure) complete. AI analysis is not built yet (Phase 5).** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
+> **Status: Phase 5 (HoopIQ AI) built and tested with a scripted AI in tests. It has not yet been run against the live AI API or real game film (it needs `ANTHROPIC_API_KEY`).** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
 > honest checklist of what works, what's tested, and what is not built yet.
 
 ## What works today
@@ -67,6 +67,26 @@ player development).
     Adjust by matching one play, then fine-tune by ±1 s.
   - **Timestamp notes** on the video (they also appear in Notes), download of the original, and
     secure deletion that removes every file but keeps your notes.
+- **HoopIQ AI** (Phase 5, optional: needs `ANTHROPIC_API_KEY`, see [API_SETUP.md](API_SETUP.md)):
+  - **AI review tab** on each video: pick the whole video or one quarter, describe both teams'
+    jerseys, and see a cost estimate before starting. Progress, cost so far, retry from where it
+    stopped, and cancel are shown while it runs.
+  - The AI **suggests** plays with a confidence and a jersey-based player suggestion. Players
+    are matched only by a legible jersey number on the roster, with no faces, and the reason is
+    shown when a player is not identified. Each suggestion plays from a few seconds before.
+    Confirm it (correcting the player, play, turnover type, period or clock), link it to a play
+    already tracked live (no double count), reject it, or undo. **Only confirmed plays reach the
+    box score**, and a final game needs explicit confirmation.
+  - "Players seen" list to assign an unidentified jersey to a roster player.
+- **Highlights** (work without AI): clips from confirmed plays, hand-made clips ("Make a clip at
+  0:42"), and unconfirmed AI clips clearly marked. Reels: best, offense, defense, hustle, complete
+  game, last 5/10 games, season or custom, for a player (confirmed clips only) or the team. Reorder,
+  trim, add or remove clips, preview, then **export a real MP4** and download it.
+- **Film breakdown** on each player page: shooting (makes/attempts), defense and turnovers from
+  official stats, each play linked to its moment on video. Works without AI.
+- **Assistant** (needs AI): private chat about your team that answers from official stats, notes
+  and confirmed plays through tools, with links to video moments it actually found. Failed answers
+  are shown as failed, never invented. **AI reports** for a team, a player or a game.
 
 ## Quick start
 
@@ -96,5 +116,5 @@ npm run typecheck
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, structure, key design decisions |
 | [DATABASE.md](DATABASE.md) | Schema, constraints, statistical-integrity rules |
-| [API_SETUP.md](API_SETUP.md) | Environment variables and external services (current and planned) |
+| [API_SETUP.md](API_SETUP.md) | Environment variables, external services, AI cost estimates and limitations |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Workflow, phase plan, and the development checklist |

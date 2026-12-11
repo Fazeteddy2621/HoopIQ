@@ -24,7 +24,7 @@ export default defineConfig({
     {
       // Video: embedded worker, throwaway storage, 1 MiB upload parts so even small test files upload in several parts.
       command: `rm -rf ${E2E_VIDEO_DIR} && DATABASE_URL=${E2E_DB} PORT=3101 LOG_LEVEL=warn AUTH_RATE_LIMIT_PER_MIN=1000 `
-        + `VIDEO_WORKER=embedded VIDEO_DIR=${E2E_VIDEO_DIR} QUEUE_PREFIX=hoopiq-e2e UPLOAD_PART_BYTES=1048576 npx tsx ../api/src/server.ts`,
+        + `ANTHROPIC_API_KEY= VIDEO_WORKER=embedded VIDEO_DIR=${E2E_VIDEO_DIR} QUEUE_PREFIX=hoopiq-e2e UPLOAD_PART_BYTES=1048576 npx tsx ../api/src/server.ts`,
       url: 'http://localhost:3101/api/health',
       reuseExistingServer: false,
       timeout: 60_000,

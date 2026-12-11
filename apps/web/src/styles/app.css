@@ -573,3 +573,44 @@ table.box a:hover { color: var(--accent); }
 .time-btn { background: var(--card-hover); border: 0; color: var(--accent); font: 600 12.5px var(--mono); padding: 4px 7px; border-radius: 6px; cursor: pointer; flex: none; min-height: 28px; }
 .time-btn:hover { background: var(--accent-soft); }
 @media (hover: none) { .shortcut-hint { display: none; } }
+
+/* ───────────── HoopIQ AI: review, highlights, assistant ───────────── */
+.card-inset { background: var(--card-hover); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.field > span { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.field-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+.form-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.form-row > .field { flex: 1 1 180px; }
+.ai-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ai-row { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.ai-row[aria-current='true'] { border-color: var(--accent); }
+.ai-row-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-row-who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
+.ai-row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.reel-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .reel-layout { grid-template-columns: 1fr; } }
+.chat-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .chat-layout { grid-template-columns: 1fr; } }
+.chat-list { display: grid; gap: 8px; }
+.chat-list-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+.chat-list-row .link-btn { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; color: var(--text-2); }
+.chat-list-row .link-btn[aria-current='true'] { color: var(--text); font-weight: 600; }
+.chat-main { display: grid; gap: 12px; }
+.chat-messages { display: flex; flex-direction: column; gap: 10px; min-height: 300px; max-height: 62vh; overflow-y: auto; }
+.bubble { max-width: 88%; padding: 10px 14px; border-radius: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.bubble-user { align-self: flex-end; background: var(--accent); color: #fff; white-space: pre-wrap; }
+.bubble-assistant { align-self: flex-start; background: var(--card-hover); }
+.bubble-error { border: 1px solid var(--danger); background: transparent; }
+.chat-input { display: flex; gap: 8px; align-items: flex-end; }
+.chat-input textarea { flex: 1; resize: vertical; }
+.md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol { margin: 0 0 8px; }
+.md ul, .md ol { padding-left: 20px; }
+.md-h { margin: 12px 0 6px; font-size: 15px; }
+.md code { font-family: var(--mono); font-size: 12.5px; background: var(--card); padding: 1px 4px; border-radius: 4px; }
+.film-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.film-grid h3 { margin: 0 0 6px; font-size: 15px; }
+.film-list { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.film-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.film-watch { margin-left: auto; font-weight: 600; }

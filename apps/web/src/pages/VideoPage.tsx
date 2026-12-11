@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TURNOVER_LABELS, NOTE_CATEGORY_LABELS, type GameEvent } from '@hoopiq/shared';
 import { api, errorMessage } from '../lib/api.ts';
@@ -15,9 +15,11 @@ import { EVENT_LABEL } from './LiveGamePage.tsx';
 import { VideoTimeline, LANES, periodName, type Lane, type Marker } from '../components/VideoTimeline.tsx';
 import { DeleteVideoModal, Pipeline, ProgressBar } from '../components/VideoBits.tsx';
 import { Icon } from '../components/Icon.tsx';
+import { AiPanel } from '../components/AiReview.tsx';
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
-type Tab = 'plays' | 'quarters' | 'notes' | 'game' | 'details';
+type Tab = 'plays' | 'ai' | 'quarters' | 'notes' | 'game' | 'details';
+const TABS: Tab[] = ['plays', 'ai', 'quarters', 'notes', 'game', 'details'];
 
 function laneOf(e: TimelineEvent): Lane {
   if (e.type === 'OPP_SCORE' || (e.type === 'SCORE_ADJUST' && e.team === 'opp')) return 'opp';
@@ -40,7 +42,9 @@ export function VideoPage() {
   const [now, setNow] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
-  const [tab, setTab] = useState<Tab>('plays');
+  const [params] = useSearchParams();
+  const startAt = Number(params.get('t'));
+  const [tab, setTab] = useState<Tab>(() => (TABS.includes(params.get('tab') as Tab) ? params.get('tab') as Tab : 'plays'));
   const [playError, setPlayError] = useState('');
 
   const seek = useCallback((ms: number) => {
@@ -48,6 +52,14 @@ export function VideoPage() {
     if (!v) return;
     v.currentTime = Math.max(0, ms / 1000);
     setNow(Math.max(0, ms));
+  }, []);
+  /** Seek and start playing, e.g. to review an AI suggestion with a few seconds of build-up. */
+  const playFrom = useCallback((ms: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = Math.max(0, ms / 1000);
+    setNow(Math.max(0, ms));
+    void v.play().catch((e: Error) => setPlayError(e.message));
   }, []);
   const toggle = useCallback(() => {
     const v = videoRef.current;
@@ -130,6 +142,7 @@ export function VideoPage() {
               aria-label={`${video.title} video`}
               data-testid="video"
               onClick={toggle}
+              onLoadedMetadata={() => { if (startAt > 0) seek(startAt); }}
               onTimeUpdate={(e) => setNow(Math.round(e.currentTarget.currentTime * 1000))}
               onPlay={() => { setPlaying(true); setPlayError(''); }}
               onPause={() => setPlaying(false)}
@@ -171,12 +184,13 @@ export function VideoPage() {
 
         <aside className="card video-side">
           <div className="tabs" role="tablist" aria-label="Video panels">
-            {([['plays', 'Plays'], ['quarters', 'Quarters'], ['notes', 'Notes'], ['game', 'Game'], ['details', 'Details']] as const).map(([k, label]) => (
+            {([['plays', 'Plays'], ['ai', 'AI review'], ['quarters', 'Quarters'], ['notes', 'Notes'], ['game', 'Game'], ['details', 'Details']] as const).map(([k, label]) => (
               <button key={k} role="tab" aria-selected={tab === k} aria-controls={`panel-${k}`} id={`tab-${k}`} onClick={() => setTab(k)}>{label}</button>
             ))}
           </div>
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="side-body">
             {tab === 'plays' && <PlaysPanel video={video} hasGame={!!game} events={tl?.events ?? []} outside={tl?.eventsOutsideVideo ?? 0} describe={describeEvent} onSeek={seek} onGoToGame={() => setTab('game')} regulation={regulation} />}
+            {tab === 'ai' && <AiPanel video={video} gameFinal={game?.status === 'final'} periods={periods} now={now} onSeek={seek} onPlayFrom={playFrom} canEdit={canEdit} regulation={regulation} />}
             {tab === 'quarters' && <QuartersPanel key={JSON.stringify(periods)} video={video} periods={periods} breaks={tl?.breakSuggestions ?? []} now={now} onSeek={seek} canEdit={canEdit} regulation={regulation} />}
             {tab === 'notes' && <NotesPanel video={video} notes={notes} now={now} onSeek={seek} canEdit={canEdit} playerLabel={playerLabel} />}
             {tab === 'game' && <GamePanel video={video} now={now} canEdit={canEdit} />}
@@ -480,7 +494,7 @@ function DetailsPanel({ video, segmentCount, canEdit, onDeleted }: { video: Vide
         <dt>Format</dt><dd>{video.videoCodec ?? '—'}{video.audioCodec ? ` / ${video.audioCodec}` : ' · no audio'}</dd>
         <dt>Playback</dt><dd>{video.hasPlaybackCopy ? 'Browser copy (original kept)' : 'Original file'}</dd>
         <dt>Recorded</dt><dd>{video.recordedAt ? new Date(video.recordedAt).toLocaleString() : 'Not in file'}</dd>
-        <dt>Segments</dt><dd>{segmentCount} × {Math.round(((video.durationMs ?? 0) / Math.max(1, segmentCount)) / 60000) || '<1'} min, for AI analysis (not set up yet)</dd>
+        <dt>Segments</dt><dd>{segmentCount} × {Math.round(((video.durationMs ?? 0) / Math.max(1, segmentCount)) / 60000) || '<1'} min, used to track AI analysis progress</dd>
       </dl>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <a className="btn btn-ghost btn-sm" href={`/api/videos/${video.id}/original`} download><Icon name="download" />Download original</a>

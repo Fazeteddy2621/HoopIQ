@@ -8,6 +8,7 @@ import { formatBytes, useStorageInfo, useVideos, type ListedVideo } from '../lib
 import { useGameOptions } from './NotesPage.tsx';
 import { ProcessingCard, ProgressBar, VideoCard } from '../components/VideoBits.tsx';
 import { Icon } from '../components/Icon.tsx';
+import { useAiStatus } from '../lib/ai.ts';
 
 const inFlight = (v: ListedVideo) => v.status !== 'ready';
 
@@ -46,10 +47,7 @@ export function HoopIQPage() {
         <StorageTile teamId={team.id} />
       </div>
 
-      <div className="alert alert-info" style={{ marginBottom: 20 }} data-testid="ai-status">
-        <strong>AI analysis is not set up yet.</strong> Uploading, processing, playback, the game timeline, quarter labelling and timestamp notes work now.
-        Automatic player and play detection, highlights and AI reports arrive in the next phase. Nothing is analysed or shown as AI output until then.
-      </div>
+      <AiStatusCard />
 
       {processing.length > 0 && (
         <section style={{ marginBottom: 24 }}>
@@ -188,6 +186,24 @@ export function ProcessingPage() {
       {!videos.isPending && !rows.length && !orphanUploads.length && (
         <div className="card empty"><h3>Nothing in progress</h3><p>Uploaded videos appear here while they upload and process.</p></div>
       )}
+    </div>
+  );
+}
+
+function AiStatusCard() {
+  const status = useAiStatus();
+  const s = status.data;
+  return (
+    <div className="card" style={{ marginBottom: 20, display: 'grid', gap: 10 }} data-testid="ai-status">
+      {status.isPending && <span className="muted">Checking AI analysis…</span>}
+      {status.error && <span className="alert alert-error">Couldn’t check AI status: {errorMessage(status.error)}</span>}
+      {s && (s.configured
+        ? <div><strong>AI analysis is on.</strong> <span className="muted">Open a video’s “AI review” tab to analyse it. Suggestions only count after you confirm them.</span></div>
+        : <div><strong>AI analysis is unavailable on this server.</strong> <span className="muted">{s.reason} Upload, playback, quarters, timestamp notes, film breakdowns and hand-made highlights all work without it.</span></div>)}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <Link className="btn btn-ghost btn-sm" to="/hoopiq/highlights">Highlights</Link>
+        <Link className="btn btn-ghost btn-sm" to="/hoopiq/assistant">Assistant & reports</Link>
+      </div>
     </div>
   );
 }

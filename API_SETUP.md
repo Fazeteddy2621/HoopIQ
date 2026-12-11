@@ -48,13 +48,66 @@ plus small thumbnails, plus playback copies when made).
 `VIDEO_DIR/objects` together. Deleting a video removes its original, thumbnails, playback copy and
 staged parts immediately.
 
-## Planned (not yet implemented — nothing below runs today)
+## AI analysis, assistant and reports (Phase 5)
 
-| Phase | Service | Variables | Purpose |
-|---|---|---|---|
-| 5 | Anthropic Claude API | `ANTHROPIC_API_KEY` | Frame-level event suggestions, report writing, HoopIQ AI chat |
-| 5 | Computer-vision service (Python: detection, tracking, jersey OCR) | `VISION_SERVICE_URL` | Player detection/tracking; GPU strongly recommended for full-length games |
+AI is **optional**. Without a key the server reports AI as unavailable. The pages say so, every AI
+endpoint returns `503 ai_unavailable`, and nothing is made up. Statistics, notes, film breakdowns,
+hand-made clips and highlight reels all work without AI.
 
-Costs, limits and accuracy expectations for each AI component will be documented here when
-those integrations are built and tested. Until a service is configured, the app will show an
-honest "not configured" state, never placeholder results.
+| Variable | Default | Purpose |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | — | Claude API key (from the Claude Console). **Backend only**: it is read by the API and the worker, never sent to the browser. Setting it turns AI on |
+| `AI_PROVIDER` | `anthropic` if a key is set, else `none` | Set `none` to switch AI off while keeping the key |
+| `AI_MODEL` | the current Claude Opus model | Model used for video analysis, chat and reports |
+| `AI_VISION_EFFORT`, `AI_CHAT_EFFORT` | `medium` | Reasoning effort (`low`…`max`). Higher = slower, more tokens |
+| `AI_FRAME_FPS` | 1 | Frames sampled per second of video |
+| `AI_FRAME_WIDTH` | 768 | Frames are scaled to this width (JPEG) before sending |
+| `AI_WINDOW_FRAMES`, `AI_WINDOW_OVERLAP` | 10, 2 | Frames per request, and frames shared by consecutive requests (plays on a boundary are seen twice and de-duplicated) |
+| `AI_IDENTITY_THRESHOLD` | 0.8 | Minimum jersey-read confidence before a player is *suggested* |
+| `AI_INPUT_PRICE_PER_MTOK`, `AI_OUTPUT_PRICE_PER_MTOK` | 4, 20 | USD per million tokens, used for estimates and the running cost. Update if your pricing differs |
+| `AI_MAX_RUN_COST_USD` | 100 | An analysis whose estimate is above this is refused, and a run stops if its actual cost passes it |
+
+The worker (`npm run worker`, or `VIDEO_WORKER=embedded`) runs analysis and reel exports. It needs
+the same key and ffmpeg. Requests use the provider's server-side refusal fallback
+(`fallbacks: "default"`): if the model declines a request for safety reasons, the API retries it
+on a fallback model, and that is billed as described in the provider's documentation.
+
+**Cost.** A coach picks the range (whole video or one quarter) and sees an estimate before
+starting. The cost so far is shown while it runs and stored on the run. Estimates at the defaults
+(1 frame/s, 768×432 frames ≈ 450 image tokens each, 10 frames per request):
+
+| Footage analysed | Requests | Estimated cost |
+|---|---|---|
+| 8 minutes (one quarter of running time) | 60 | ≈ $3 |
+| 32 minutes | 240 | ≈ $13 |
+| 60 minutes | 450 | ≈ $24 |
+| 90 minutes | 675 | ≈ $36 |
+
+These are estimates from the token formula (output budgeted at 1,500 tokens per request). Real
+costs on real game footage **have not been measured yet**. Chat answers and reports cost cents
+each (a few thousand tokens of statistics per answer). Lower `AI_FRAME_FPS` or analyse one quarter
+at a time to spend less.
+
+**What the AI does and does not do (limitations).**
+- It **suggests** plays (shots, rebounds, assists, steals, blocks, turnovers with type, fouls,
+  opponent baskets) with a confidence. **Suggestions never enter statistics.** A coach confirms
+  (and can correct player, type, period and clock), links the suggestion to a play already
+  tracked live, or rejects it. Confirmed plays count exactly once. Rejected plays never count.
+  Changing a final game needs explicit confirmation, and an undo voids the confirmed play.
+- Players are identified **only by a legible jersey number matched to the roster**, from team
+  uniforms the coach describes. There is no facial recognition, and no one is identified for being
+  near the ball. Unreadable or ambiguous numbers are shown as "Player not identified" for the coach to fill in.
+- Sampling at 1 frame per second **misses fast plays** (tips, quick steals, some fouls), and
+  camera angle, distance, lighting and motion blur limit what can be read. Treat suggestions as a
+  review aid, not a scorer. Accuracy on real game film has **not been measured**.
+- Game clock and period are *estimated* from the quarters the coach marked on the video, and
+  the coach can edit them before confirming.
+- Chat and reports read only this team's official statistics, notes and AI review status through
+  tools. Video links in answers are kept only when they point to a real moment returned by those
+  tools. Other links are removed. Conversations are private to the person who had them.
+
+## Not implemented
+
+| Service | Variables | Purpose |
+|---|---|---|
+| Dedicated computer-vision service (detection, multi-object tracking, jersey OCR) | `VISION_SERVICE_URL` | Frame-by-frame tracking at full frame rate. Phase 5 uses a vision-language model on sampled frames instead; a dedicated CV service (GPU) would be needed for continuous tracking |

@@ -21,7 +21,7 @@ export function ProgressBar({ value, label, tone }: { value: number; label: stri
   );
 }
 
-/** The spec's processing stages, with AI stages shown honestly as not available yet. */
+/** The spec's processing stages. AI analysis is not part of processing: a coach starts it per video (it has a cost). */
 export function Pipeline({ video, job }: { video: Pick<Video, 'status'>; job: VideoJob | null }) {
   const current = pipelineStep(video, job);
   const idx = PIPELINE.findIndex((p) => p.key === current);
@@ -38,7 +38,7 @@ export function Pipeline({ video, job }: { video: Pick<Video, 'status'>; job: Vi
         return (
           <li key={p.key} className={`step step-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
             <span className="step-dot" aria-hidden="true" />
-            <span>{p.label}{isAi && <span className="sr-only"> (not available yet)</span>}</span>
+            <span>{p.label}{isAi && <span className="sr-only"> (not part of processing; started from the video’s AI review tab)</span>}</span>
           </li>
         );
       })}
@@ -46,7 +46,7 @@ export function Pipeline({ video, job }: { video: Pick<Video, 'status'>; job: Vi
   );
 }
 
-const AI_NOTE = 'AI analysis (analyzing footage, combining results, generating reports) is not set up yet, so those stages are skipped. Playback, thumbnails, the timeline and quarter labelling are ready.';
+const AI_NOTE = 'Playback, thumbnails, the timeline and quarter labelling are ready. AI analysis is not run automatically: start it from the video’s AI review tab, where its cost is shown first (when AI is configured on this server).';
 
 /** One row in the Processing Center: an upload in this tab, an interrupted upload, or a server job. */
 export function ProcessingCard({ video, upload }: { video?: ListedVideo; upload?: ActiveUpload }) {

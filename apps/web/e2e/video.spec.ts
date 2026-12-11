@@ -94,7 +94,7 @@ test('upload, process, watch, label quarters, sync plays, timestamp notes, delet
   await page.reload();
 
   await openHoopIQ(page, compact);
-  await expect(page.getByTestId('ai-status')).toContainText('AI analysis is not set up yet');
+  await expect(page.getByTestId('ai-status')).toContainText('AI analysis is unavailable on this server');
   await uploadFromForm(page, GAME, 'Hawks full game');
 
   const c = card(page, 'Hawks full game');
@@ -102,7 +102,7 @@ test('upload, process, watch, label quarters, sync plays, timestamp notes, delet
   await expect(c.getByText('Ready to watch')).toBeVisible({ timeout: 60_000 });
   // The AI stages are shown as unavailable, never as done.
   await expect(c.locator('.step-na')).toHaveCount(3);
-  await expect(c.getByText(/AI analysis .* is not set up yet/)).toBeVisible();
+  await expect(c.getByText(/AI analysis is not run automatically/)).toBeVisible();
   await page.screenshot({ path: `test-results/shots/${info.project.name}-processing.png` });
 
   await c.getByRole('link', { name: 'Watch' }).click();

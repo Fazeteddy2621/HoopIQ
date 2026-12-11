@@ -16,7 +16,7 @@ Rule: a checklist item is only ticked when its behaviour is covered by a passing
 2. **Basketball Tracker** ✅: live game, scoreboard, clock, stats, lineups, subs, minutes, undo, corrections, offline outbox
 3. **Season management** ✅: game history, profiles, notes, analytics, CSV/PDF export
 4. **HoopIQ infrastructure** ✅: resumable uploads, storage, video library/player, jobs, processing center, quarter timeline
-5. HoopIQ AI: identification, tracking, event detection & verification, highlights, chat
+5. **HoopIQ AI** 🟡: identification, event detection & human verification, highlights & reels, film breakdown, chat, reports. Built and tested with a scripted AI; not yet run against the live API or real film
 6. Player development
 7. Team development
 8. Final optimization: sync hardening, security, performance, accessibility
@@ -132,11 +132,36 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | Timestamp notes (offline-capable via outbox), on the timeline and in Notes | ✅ | API test, e2e |
 | Secure deletion: all files + staging; notes kept and unlinked; explained before confirming | ✅ | API test (files gone, note kept), S3 test, e2e |
 | Download original | ✅ | API test (Content-Disposition) |
-| Saved clips, highlight reels, quarter reports from video | ⬜ | Phase 5 (with AI events and clip export) |
-| AI stages (analyzing, combining, reports) | ⬜ | Phase 5. Shown as not available |
+| Saved clips, highlight reels | ✅ | Phase 5 (see below) |
+| AI stages in the Processing Center | ✅ | AI analysis is started per video from the AI review tab (it has a cost), so the Processing Center greys those stages out and says so |
 | Scoreboard / clock-reset quarter detection | ⬜ | needs computer vision (Phase 5); only black/frozen/silent breaks today |
 | Background upload with the app fully closed (OS-level background transfer) | ⬜ | Browsers stop uploads when the page closes. Resuming by re-selecting the file is the supported path |
 | Real-device tests (iPhone/iPad Safari playback of MOV/HEVC, large real files) | ⬜ | only Chromium device emulation |
+
+### Phase 5 — HoopIQ AI
+| Item | Status | Evidence |
+|---|---|---|
+| AI provider interface; Claude provider (vision structured output, tool loop, refusal + error mapping, server-side refusal fallback, prompt caching); key backend-only | ✅ | `ai-unit.test.ts` with a mocked HTTP layer: request shape (images, frame labels, adaptive thinking, schema, fallbacks), key never in the body, refusal → clear error, 401 → non-retryable, tool loop |
+| Honest unavailable state without a key (API 503, pages say so, nothing invented) | ✅ | `ai.test.ts`, e2e `ai.spec.ts` (dashboard, AI tab, assistant, reports) |
+| Analysis run: range (whole/quarter), jersey descriptions, cost estimate, cost cap, progress, cancel, retry | ✅ | `ai.test.ts` (estimate, pipeline, cost); retry/cancel UI not exercised by e2e |
+| Frame extraction (ffmpeg, 1 fps, overlapping windows) and per-window transactional storage | ✅ | `ai.test.ts` (24 real JPEG frames from a generated video) |
+| Resume after failure without re-sending stored windows | ✅ | `ai.test.ts` (fail → retry continues at the failed window) |
+| Player identification by jersey only (threshold, roster match, reasons); no faces, not by ball proximity | ✅ | `ai-unit.test.ts` (`resolveIdentity`), prompt rules in `anthropic.ts` |
+| Track correction (assign a roster player to a seen jersey; updates unreviewed suggestions) | ✅ | `ai.test.ts`; UI list present, not exercised by e2e |
+| Event de-duplication across overlapping windows | ✅ | `ai-unit.test.ts` |
+| Review: confirm (with correction), reject, undo, final-game guard, confirm once under concurrency | ✅ | `ai.test.ts`; e2e confirms with a corrected player on a final game and rejects |
+| Duplicate detection vs plays tracked live; link instead of double counting | ✅ | `ai.test.ts`; e2e (season totals unchanged after linking) |
+| Clock/period estimated from marked quarters | ✅ | `ai-unit.test.ts` (`placeInGame`); e2e (7:50 prefilled) |
+| Highlights: clips from confirmed/hand-made/unconfirmed AI plays; filters | ✅ | `ai.test.ts`, e2e |
+| Reels: all kinds, player reels verified-only, edit (reorder, trim, add, remove) with version check, delete | ✅ | `ai.test.ts`; e2e (create, trim, rename, save) |
+| Reel MP4 export (worker, versioned) and download | ✅ | `ai.test.ts` + e2e: ffprobe on the downloaded file (H.264/AAC, expected length) |
+| Video `?t=` deep links | ✅ | e2e (film breakdown → video seeks) |
+| Film breakdown per player (works without AI) | ✅ | `ai.test.ts`, e2e |
+| Assistant chat: team-scoped tools, private conversations, grounded video links, failed turns stored as failures, transcript replay | ✅ | `ai.test.ts` (scripted provider). Not run against the live API |
+| AI reports (team / player / game) | ✅ | `ai.test.ts` (scripted provider). Not run against the live API |
+| Live API run on real game film (accuracy, real cost, latency) | ⬜ | Needs `ANTHROPIC_API_KEY` and real recordings. Not done |
+| Continuous multi-object tracking at full frame rate, scoreboard OCR for quarter detection | ⬜ | Needs a dedicated computer-vision service. Analysis samples 1 frame/s, so fast plays can be missed |
+| Streaming chat answers | ⬜ | Answers appear when complete |
 
 ## Test log
 | Date | Suite | Result |
@@ -153,3 +178,7 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | 2026-12-11 | Phase 4: shared unit | 55 passed |
 | 2026-12-11 | Phase 4: api integration (incl. video, S3 via s3rver, 2-hour file, worker resilience) | 54 passed |
 | 2026-12-11 | Phase 4: e2e (all specs, 4 profiles) | 25 passed on a full run. One intermittent failure in the Phase 3 compact test was traced to an ambiguous `Notes` heading selector and fixed (12/12 on repeat). Interrupted-upload test 3/3 on repeat |
+| 2026-12-11 | Phase 5: shared unit | 55 passed |
+| 2026-12-11 | Phase 5: api integration (incl. AI pipeline with a scripted provider, mocked-HTTP Claude provider, real MP4 reel export) | 77 passed; `ai.test.ts` 3 consecutive runs |
+| 2026-12-11 | Phase 5: e2e (all specs, 4 profiles) | 27 passed. First full run had 3 failures from a video.spec assertion on the old AI wording (updated); `ai.spec.ts` passed on its own afterwards (2 passed, 2 skipped by design) |
+| 2026-12-11 | Phase 5: live AI API | **Not run**: no `ANTHROPIC_API_KEY` in this environment |

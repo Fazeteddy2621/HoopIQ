@@ -16,7 +16,7 @@ apply manually). To change the schema: edit `schema.ts`, run `npm run db:generat
 | `players` | Roster. Internal UUID independent of jersey number | unique (team, jersey) **among non-archived players** |
 | `games` | Opponent, date, location, status (scheduled/live/final), **snapshot of settings**, clock state + `clock_updated_at`, version | |
 | `game_players` | Who dressed for a game, starter flag, jersey worn, manual minutes override | PK (game, player) |
-| `game_events` | Immutable statistical/game events (see below) | PK = client UUID; unique `ai_event_id`; period/clock checks |
+| `game_events` | Immutable statistical/game events (see below) | PK = client UUID; unique `ai_event_id` among non-voided events; period/clock checks |
 | `event_audit` | Append-only trail of record / void / edits / finalize / reopen | |
 | `sync_ops` | Idempotency ledger for offline clients | PK = op UUID |
 | `notes` | Coaching notes by team/player/game/date/video timestamp, 8 categories | full-text index on body; `video_id` → videos (set null on delete) |
@@ -24,9 +24,17 @@ apply manually). To change the schema: edit `schema.ts`, run `npm run db:generat
 | `video_upload_parts` | Received upload parts with size + SHA-256 (resume state) | PK (video, part); deleted once the original is stored |
 | `video_jobs` | Persistent processing job: status, stage, progress, ETA, error, attempts | cascade with video |
 | `video_segments` | Analysis segments in original-video ms (analysis status for Phase 5) | PK (video, index) |
+| `ai_runs` | One AI analysis of a video range: status (queued/running/complete/failed/cancelled), provider, model, range, progress (`done_ms`, windows), jersey descriptions, frames analysed, token usage + cost, error, attempts | cascade with video |
+| `player_tracks` | A player the AI saw in a run: team, jersey number + read confidence, appearance, suggested/corrected roster player, identity (identified/unidentified/corrected) + reason | cascade with run |
+| `ai_events` | AI-detected plays. `status` suggested / confirmed / rejected; confidence (0–1), jersey + confidence, suggested player + identity reason, confirmed type/player, `corrected`, `game_event_id` (the official event it created or was linked to), `matched_existing`, reject reason | confidence check 0..1; never counted in stats by itself |
+| `highlight_clips` | Clip of a video range: category, title, player, event type, `verified` (person-made or confirmed) | unique `ai_event_id` (one clip per AI play) |
+| `highlight_reels` | Player or team reel: kind (best/offense/defense/hustle/complete game/last 5/last 10/season/custom), title, `version` (optimistic concurrency), export status/progress/error, exported version + storage key | |
+| `reel_items` | Ordered, trimmed clips in a reel | PK (reel, position) |
+| `ai_conversations`, `ai_messages` | Assistant chats, private per user. Messages store the text shown, citations (grounded video links), tools used, usage, status (complete/error + error), and the raw API transcript replayed on the next turn | cascade with conversation |
+| `ai_reports` | AI-written player/team/game reports with citations, tools used, model and usage | |
 | `video_periods` | Quarter/OT boundaries, always set or confirmed by a coach | PK (video, period); `end > start`; API rejects overlaps and out-of-range times |
 
-Migrations: `0000_init`, `0001_game_clock_updated` (clock last-write-wins timestamp), `0002_fixed_skreet` (video tables, notes → videos FK).
+Migrations: `0000_init`, `0001_game_clock_updated` (clock last-write-wins timestamp), `0002_fixed_skreet` (video tables, notes → videos FK), `0003_hoopiq_ai` (AI runs, tracks, events, clips, reels, conversations, reports; partial unique index on `game_events.ai_event_id`).
 
 Video timeline placement: a tracked event's video position is its own `video_ms` when set, otherwise
 `recorded_at − videos.video_start_at`. `video_start_at` defaults to the recording time in the file's
@@ -39,10 +47,15 @@ edits use the `version` column (optimistic concurrency: a stale edit returns 409
 
 All timestamps are `timestamptz` and are returned by the API as ISO-8601 UTC strings.
 
-Tables for Phases 5–7 (tracking records, AI-detected /
-confirmed / rejected events, highlight clips & reels, reports, development goals, practice
-recommendations, AI conversations, exports) will be added by later migrations when their features
-are implemented.
+**AI events and official statistics.** An `ai_events` row never counts on its own. Confirming one
+inserts a normal `game_events` row (`source = 'ai_confirmed'`, `ai_event_id` set) inside a
+transaction that locks the AI event. The partial unique index guarantees at most one live official
+event per AI event, even under concurrent confirms. Linking to a play already tracked live creates
+nothing (`matched_existing`). Undoing a confirmation voids the official event (audited) and returns
+the suggestion to review. Rejected suggestions never create events.
+
+Tables for Phases 6–7 (development goals, practice recommendations, team plans) will be added by
+later migrations when their features are implemented.
 
 ## `game_events`
 
@@ -68,6 +81,6 @@ are implemented.
 5. Unattributed team events remain a separate, visible line.
 6. Team totals reconcile with player lines + unattributed.
 7. Voided events never count; a replayed event (same id) counts once.
-8. Rejected AI events never enter `game_events`; confirmed AI events are unique by `ai_event_id`.
+8. Unconfirmed and rejected AI events never enter `game_events`; a confirmed AI event has at most one non-voided official event (partial unique index on `ai_event_id`), and linking to an existing tracked play adds nothing (`apps/api/test/ai.test.ts`, e2e `ai.spec.ts`).
 9. Players with game history cannot be hard-deleted (archive instead); `game_events.player_id` uses `ON DELETE RESTRICT`.
 10. Each game stores a snapshot of its period settings so later team-setting changes never rewrite history.
