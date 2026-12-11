@@ -97,23 +97,6 @@ export const gameEventSchema = z.object({
 export type GameEvent = z.infer<typeof gameEventSchema>;
 export type GameEventInput = z.input<typeof gameEventSchema>;
 
-/**
- * Sync operations. Each has its own UUID so the server can apply it
- * at-most-once regardless of how many times the client retries.
- */
-export const syncOpSchema = z.discriminatedUnion('kind', [
-  z.object({ opId: z.uuid(), kind: z.literal('event.record'), event: gameEventSchema }),
-  z.object({
-    opId: z.uuid(),
-    kind: z.literal('event.void'),
-    gameId: z.uuid(),
-    eventId: z.uuid(),
-    reason: z.string().max(200),
-    voidedAt: z.iso.datetime(),
-  }),
-]);
-export type SyncOp = z.infer<typeof syncOpSchema>;
-
 export function isStatEvent(type: GameEventType): type is StatEventType {
   return (STAT_EVENT_TYPES as readonly string[]).includes(type);
 }

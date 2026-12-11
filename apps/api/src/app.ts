@@ -9,6 +9,8 @@ import { userFromToken, SESSION_COOKIE } from './lib/auth.ts';
 import authRoutes from './routes/auth.ts';
 import teamRoutes from './routes/teams.ts';
 import playerRoutes from './routes/players.ts';
+import gameRoutes from './routes/games.ts';
+import syncRoutes from './routes/sync.ts';
 
 export type AppConfig = typeof defaultConfig;
 export interface AppDeps { db: DB; config: AppConfig }
@@ -52,6 +54,8 @@ export async function buildApp(overrides: Partial<AppConfig> = {}) {
     await authRoutes(api, deps);
     await teamRoutes(api, deps);
     await playerRoutes(api, deps);
+    await gameRoutes(api, deps);
+    await syncRoutes(api, deps);
   }, { prefix: '/api' });
 
   app.addHook('onClose', async () => { await sql.end(); });

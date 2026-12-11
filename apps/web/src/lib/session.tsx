@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from './api.ts';
+import { api, ApiError, cachedGet } from './api.ts';
+import { clearLocalData, db } from './db.ts';
 import type { Team, User, Season } from './types.ts';
 
 interface SessionValue {
@@ -17,7 +18,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     queryKey: ['me'],
     queryFn: async () => {
       try {
-        return (await api<{ user: User }>('/auth/me')).user;
+        return (await cachedGet<{ user: User }>('/auth/me')).user;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return null;
         throw e;
@@ -31,7 +32,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!u) qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
   }, [qc]);
   const logout = useCallback(async () => {
+    const unsynced = await db.outbox.count();
+    if (unsynced > 0 && !window.confirm(`${unsynced} change${unsynced === 1 ? '' : 's'} on this device ${unsynced === 1 ? "hasn't" : "haven't"} synced yet and will be lost if you sign out. Sign out anyway?`)) return;
     await api('/auth/logout', { method: 'POST' });
+    await clearLocalData();
     localStorage.removeItem('hoopiq.team');
     setUser(null);
   }, [setUser]);
@@ -58,13 +62,13 @@ const TeamCtx = createContext<TeamValue | null>(null);
 
 export function TeamProvider({ children }: { children: ReactNode }) {
   const [selected, setSelected] = useState<string | null>(() => localStorage.getItem('hoopiq.team'));
-  const teamsQ = useQuery({ queryKey: ['teams'], queryFn: () => api<{ teams: Team[] }>('/teams').then((r) => r.teams) });
+  const teamsQ = useQuery({ queryKey: ['teams'], queryFn: () => cachedGet<{ teams: Team[] }>('/teams').then((r) => r.teams) });
   const teams = teamsQ.data ?? [];
   const teamId = teams.find((t) => t.id === selected)?.id ?? teams[0]?.id ?? null;
   const detail = useQuery({
     queryKey: ['team', teamId],
     enabled: !!teamId,
-    queryFn: () => api<{ team: Team; seasons: Season[] }>(`/teams/${teamId}`),
+    queryFn: () => cachedGet<{ team: Team; seasons: Season[] }>(`/teams/${teamId}`),
   });
   useEffect(() => { if (teamId) localStorage.setItem('hoopiq.team', teamId); }, [teamId]);
   const team = detail.data?.team ?? teams.find((t) => t.id === teamId) ?? null;

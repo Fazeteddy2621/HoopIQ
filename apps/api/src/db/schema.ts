@@ -1,12 +1,21 @@
 import { sql } from 'drizzle-orm';
 import {
-  pgTable, uuid, text, timestamp, integer, boolean, jsonb, date, index, uniqueIndex, primaryKey, pgEnum, check,
+  pgTable, uuid, text, integer, boolean, jsonb, date, index, uniqueIndex, primaryKey, pgEnum, check, customType,
 } from 'drizzle-orm/pg-core';
-import { GAME_EVENT_TYPES, TURNOVER_TYPES, EVENT_SOURCES, POSITIONS, type GameSettings } from '@hoopiq/shared';
+import { GAME_EVENT_TYPES, TURNOVER_TYPES, EVENT_SOURCES, POSITIONS, NOTE_CATEGORIES, type GameSettings, type ClockState } from '@hoopiq/shared';
 
-const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
-const createdAt = () => ts('created_at').notNull().defaultNow();
-const updatedAt = () => ts('updated_at').notNull().defaultNow();
+/**
+ * timestamptz exposed to the app as an ISO-8601 string ("2026-12-11T19:40:00.000Z"),
+ * so API responses always use the same format the shared Zod schemas validate.
+ */
+const timestamptz = customType<{ data: string; driverData: string | Date }>({
+  dataType: () => 'timestamp with time zone',
+  fromDriver: (v) => new Date(v).toISOString(),
+  toDriver: (v) => v,
+});
+const ts = (name: string) => timestamptz(name);
+const createdAt = () => ts('created_at').notNull().default(sql`now()`);
+const updatedAt = () => ts('updated_at').notNull().default(sql`now()`);
 
 export const teamRole = pgEnum('team_role', ['owner', 'coach', 'viewer']);
 export const gameStatus = pgEnum('game_status', ['scheduled', 'live', 'final']);
@@ -14,9 +23,7 @@ export const eventType = pgEnum('game_event_type', GAME_EVENT_TYPES);
 export const turnoverType = pgEnum('turnover_type', TURNOVER_TYPES);
 export const eventSource = pgEnum('event_source', EVENT_SOURCES);
 export const position = pgEnum('position', POSITIONS);
-export const noteCategory = pgEnum('note_category', [
-  'offense', 'defense', 'rebounding', 'ball_handling', 'effort', 'team_chemistry', 'player_observation', 'general',
-]);
+export const noteCategory = pgEnum('note_category', NOTE_CATEGORIES);
 
 // ───────────────────────── Users & auth ─────────────────────────
 
@@ -92,14 +99,6 @@ export const players = pgTable('players', {
 
 // ───────────────────────── Games & events ─────────────────────────
 
-export interface ClockState {
-  period: number;
-  clockMs: number;
-  running: boolean;
-  /** Device wall-clock (ms since epoch) when the clock was last started/stopped/set. */
-  anchorAt: number;
-}
-
 export const games = pgTable('games', {
   id: uuid('id').primaryKey().defaultRandom(),
   teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
@@ -112,6 +111,8 @@ export const games = pgTable('games', {
   /** Snapshot of period settings at game creation — later team-setting changes never rewrite history. */
   settings: jsonb('settings').$type<GameSettings>().notNull(),
   clock: jsonb('clock').$type<ClockState>(),
+  /** Device time of the op that last set the clock (last-write-wins for clock state). */
+  clockUpdatedAt: ts('clock_updated_at'),
   info: text('info'),
   startedAt: ts('started_at'),
   finalizedAt: ts('finalized_at'),
@@ -147,7 +148,7 @@ export const gameEvents = pgTable('game_events', {
   aiEventId: uuid('ai_event_id'),
   videoMs: integer('video_ms'),
   recordedAt: ts('recorded_at').notNull(),
-  receivedAt: ts('received_at').notNull().defaultNow(),
+  receivedAt: ts('received_at').notNull().default(sql`now()`),
   recordedBy: uuid('recorded_by').references(() => users.id, { onDelete: 'set null' }),
   voidedAt: ts('voided_at'),
   voidReason: text('void_reason'),

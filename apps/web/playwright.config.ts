@@ -20,16 +20,17 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `DATABASE_URL=${E2E_DB} PORT=3101 LOG_LEVEL=warn npx tsx ../api/src/server.ts`,
+      command: `DATABASE_URL=${E2E_DB} PORT=3101 LOG_LEVEL=warn AUTH_RATE_LIMIT_PER_MIN=1000 npx tsx ../api/src/server.ts`,
       url: 'http://localhost:3101/api/health',
       reuseExistingServer: false,
       timeout: 60_000,
     },
     {
-      command: 'API_URL=http://localhost:3101 npx vite --port 5174 --strictPort',
+      // Production build + preview, so the service worker (offline app shell) is exercised for real.
+      command: 'npx vite build --logLevel warn && API_URL=http://localhost:3101 npx vite preview --port 5174 --strictPort',
       url: 'http://localhost:5174',
       reuseExistingServer: false,
-      timeout: 60_000,
+      timeout: 120_000,
     },
   ],
 });

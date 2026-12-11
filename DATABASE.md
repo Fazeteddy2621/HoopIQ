@@ -4,7 +4,7 @@ PostgreSQL, schema defined in `apps/api/src/db/schema.ts` (Drizzle ORM). Migrati
 `apps/api/migrations` and are applied automatically when the API starts (`npm run db:migrate` to
 apply manually). To change the schema: edit `schema.ts`, run `npm run db:generate`, commit the SQL.
 
-## Tables (Phase 1)
+## Tables
 
 | Table | Purpose | Notable constraints |
 |---|---|---|
@@ -14,12 +14,16 @@ apply manually). To change the schema: edit `schema.ts`, run `npm run db:generat
 | `team_members` | Access control (owner / coach / viewer) | PK (team, user) |
 | `seasons` | Seasons per team; `teams.current_season_id` points at one | unique (team, name) |
 | `players` | Roster. Internal UUID independent of jersey number | unique (team, jersey) **among non-archived players** |
-| `games` | Opponent, date, location, status, **snapshot of settings**, clock state, version | |
+| `games` | Opponent, date, location, status (scheduled/live/final), **snapshot of settings**, clock state + `clock_updated_at`, version | |
 | `game_players` | Who dressed for a game, starter flag, jersey worn, manual minutes override | PK (game, player) |
 | `game_events` | Immutable statistical/game events (see below) | PK = client UUID; unique `ai_event_id`; period/clock checks |
 | `event_audit` | Append-only trail of record / void / edits / finalize / reopen | |
 | `sync_ops` | Idempotency ledger for offline clients | PK = op UUID |
 | `notes` | Coaching notes by team/player/game/date/video timestamp, 8 categories | full-text index on body |
+
+Migrations: `0000_init` (all of the above), `0001_game_clock_updated` (clock last-write-wins timestamp).
+
+All timestamps are `timestamptz` and are returned by the API as ISO-8601 UTC strings.
 
 Tables for Phases 4–7 (video files, processing jobs, segments, tracking records, AI-detected /
 confirmed / rejected events, highlight clips & reels, reports, development goals, practice

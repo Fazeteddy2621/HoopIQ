@@ -7,7 +7,7 @@ A basketball statistics, live-game tracking, and video-analysis platform for coa
 the **Basketball Tracker** (rosters, live games, stats) and **HoopIQ** (video analysis, reports,
 player development).
 
-> **Status: Phase 1 (Foundation) complete.** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
+> **Status: Phase 2 (live Basketball Tracker) complete.** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
 > honest checklist of what works, what's tested, and what is not built yet.
 
 ## What works today
@@ -17,8 +17,21 @@ player development).
 - Roster: add, edit, archive, restore, delete players (with duplicate-jersey protection, and
   deletion blocked once a player has game history)
 - Responsive app shell: sidebar on desktop/iPad, bottom navigation on iPhone; dark mode default with light mode
-- The statistics engine (points, FG/3P/FT %, turnovers, undo/corrections, minutes from substitutions)
-  is built and unit-tested, ready for the live tracker in Phase 2
+- **Game setup**: opponent, date/time, home/away, location, game format (snapshot of team defaults),
+  dressed players, up to five starters
+- **Live game tracker** (full screen, built for iPad): scoreboard with a running game clock that
+  survives refresh, set-clock, periods/halftime/overtime, opponent scoring, score correction,
+  team-foul count and foul-out warnings
+- One-tap stats per player: 2PT/3PT/FT made and missed, OREB, DREB, AST, STL, BLK, TO (with
+  turnover type), fouls, plus a "Team / unknown" line for unattributed events
+- **Undo** and **corrections** (edit or remove any play); nothing is ever deleted, every change is logged
+- **Substitutions** and on-court lineup, **minutes** computed from subs (manual override per player)
+- Play-by-play, live box score, quick notes with categories
+- **Offline**: every tap is saved on the device first and synced when a connection returns; a
+  reload while offline loads the app and the game from the device. Sync status is always visible,
+  and changes that the server refuses (e.g. editing a final game) are held for your decision
+- Game end → final box score with period scores, turnover breakdown, notes; corrections to a final
+  game require explicit confirmation; games list and dashboard record (W–L, win %, PPG)
 
 ## Quick start
 
@@ -37,7 +50,7 @@ Open http://localhost:5173. On an iPad/iPhone on the same network, open `http://
 
 ```bash
 createdb hoopiq_test && createdb hoopiq_e2e   # once
-npm test           # unit tests (stats engine) + API integration tests against real Postgres
+npm test           # unit tests (stats, clock, minutes) + API integration tests against real Postgres
 npm run e2e        # Playwright browser tests on desktop, iPad landscape/portrait, iPhone
 npm run typecheck
 ```

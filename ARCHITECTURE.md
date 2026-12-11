@@ -31,7 +31,27 @@ all the same operation, and guarantees each event counts exactly once.
 
 ### 2. Offline-first sync via idempotent operations
 The client generates IDs, so replaying an event is a no-op (primary key) and every sync operation
-carries its own `op_id` recorded in `sync_ops`. Phase 2 adds the IndexedDB outbox in the web app.
+carries its own `op_id` recorded in `sync_ops`.
+
+- **Device first.** Every tracker action writes the local IndexedDB copy (Dexie: `games`, `events`,
+  `notes`) *and* appends a sync op to the `outbox` in one transaction (`apps/web/src/lib/gameStore.ts`).
+  The UI reads only the device copy, so tracking is identical online and offline.
+- **Ops** (`packages/shared/src/sync.ts`): `game.create`, `game.meta`, `game.state` (clock/status),
+  `game.roster`, `game.minutes`, `event.record`, `event.void`, `note.create`. `POST /api/sync` takes
+  up to 200 in order; each is applied in its own transaction and recorded in the ledger, so a
+  re-sent op returns `duplicate` and changes nothing.
+- **Ordering.** Ops are sent in outbox order. If the server rejects one (`conflict`, `game_final`,
+  `not_found`, `forbidden`, `invalid`) later ops for that game are held; the sync-status panel lets
+  the coach re-apply with confirmation or discard and reload the server copy. Nothing is dropped silently.
+- **Conflicts.** Clock state: last write wins by device timestamp. Game details: optimistic
+  `baseVersion`, mismatch → `conflict`. Events never conflict (append-only; voiding is one-way).
+  Final games accept changes only with `confirmFinal`, and each is audited.
+- **Convergence.** After a game's ops are all accepted the device pulls the server copy; local
+  pending state is never overwritten by it. Server list queries are refetched after each sync.
+- **Offline shell.** The service worker precaches the app; API responses used by screens are cached
+  in IndexedDB (`cache` store) as a fallback when the network is unavailable.
+- **Clock.** Stored as `{period, clockMs, running, anchorAt}`; remaining time is derived from the
+  anchor, so a refresh or app switch never loses running time.
 
 ### 3. Same code computes stats on device and on server
 The live tracker computes box scores locally (works offline); the server uses the same functions

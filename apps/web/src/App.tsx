@@ -8,6 +8,12 @@ import { DashboardPage } from './pages/DashboardPage.tsx';
 import { RosterPage } from './pages/RosterPage.tsx';
 import { PlayerPage } from './pages/PlayerPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
+import { GamesPage } from './pages/GamesPage.tsx';
+import { GameSetupPage } from './pages/GameSetupPage.tsx';
+import { GamePage } from './pages/GamePage.tsx';
+import { LiveGamePage } from './pages/LiveGamePage.tsx';
+import { LiveRedirect } from './pages/LiveRedirect.tsx';
+import { useSyncEngine } from './lib/sync.ts';
 
 const Boot = () => <div className="boot" aria-label="Loading"><LogoMark size={56} /></div>;
 
@@ -17,7 +23,13 @@ function TeamGate() {
   if (!teams.length || !team) return <CreateTeamPage />;
   return (
     <Routes>
+      {/* The live tracker is full-screen (no sidebar) for maximum space on iPad. */}
+      <Route path="games/:id/live" element={<LiveGamePage />} />
       <Route element={<AppShell />}>
+        <Route path="live" element={<LiveRedirect />} />
+        <Route path="games" element={<GamesPage />} />
+        <Route path="games/new" element={<GameSetupPage />} />
+        <Route path="games/:id" element={<GamePage />} />
         <Route index element={<DashboardPage />} />
         <Route path="roster" element={<RosterPage />} />
         <Route path="players/:id" element={<PlayerPage />} />
@@ -30,6 +42,7 @@ function TeamGate() {
 
 export function App() {
   const { user, loading } = useSession();
+  useSyncEngine(!!user);
   if (loading) return <Boot />;
   if (!user) return <AuthPage />;
   return <TeamProvider key={user.id}><TeamGate /></TeamProvider>;

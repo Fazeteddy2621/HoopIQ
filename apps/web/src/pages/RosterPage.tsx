@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../lib/api.ts';
+import { api, cachedGet } from '../lib/api.ts';
 import { useTeam } from '../lib/session.tsx';
 import { useToast } from '../lib/toast.tsx';
 import type { Player } from '../lib/types.ts';
@@ -22,7 +22,7 @@ export function RosterPage() {
   const q = useQuery({
     queryKey: ['players', team?.id, filter],
     enabled: !!team,
-    queryFn: () => api<{ players: Player[] }>(`/teams/${team!.id}/players?archived=${filter}`).then((r) => r.players),
+    queryFn: () => cachedGet<{ players: Player[] }>(`/teams/${team!.id}/players?archived=${filter}`).then((r) => r.players),
   });
   const create = useMutation({
     mutationFn: (v: PlayerFormValues) => api<{ player: Player }>(`/teams/${team!.id}/players`, { body: v }),

@@ -13,7 +13,7 @@ import {
 const DUMMY_HASH = await hashPassword('timing-equaliser-not-a-real-password');
 
 export default async function authRoutes(app: FastifyInstance, { db, config }: AppDeps) {
-  const rl = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
+  const rl = { config: { rateLimit: { max: config.authRateLimit, timeWindow: '1 minute' } } };
 
   app.post('/auth/register', rl, async (req, reply) => {
     const body = parse(registerSchema, req.body);

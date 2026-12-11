@@ -14,4 +14,6 @@ export const config = {
   cookieSecure: env('COOKIE_SECURE', process.env.NODE_ENV === 'production' ? 'true' : 'false') === 'true',
   sessionDays: Number(env('SESSION_DAYS', '30')),
   logLevel: env('LOG_LEVEL', 'info'),
+  /** Max sign-in / sign-up attempts per IP per minute (brute-force protection). */
+  authRateLimit: Number(env('AUTH_RATE_LIMIT_PER_MIN', '10')),
 };

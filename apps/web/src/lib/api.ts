@@ -31,3 +31,23 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
 }
 
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
+
+/**
+ * GET with an on-device fallback: successful responses are cached in IndexedDB,
+ * and when the network is unreachable the last cached copy is returned instead.
+ * Used for data the app needs to open offline (user, teams, roster).
+ */
+export async function cachedGet<T>(path: string): Promise<T> {
+  const { cacheGet, cachePut } = await import('./db.ts');
+  try {
+    const data = await api<T>(path);
+    await cachePut(`GET ${path}`, data);
+    return data;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 0) {
+      const hit = await cacheGet<T>(`GET ${path}`);
+      if (hit !== undefined) return hit;
+    }
+    throw e;
+  }
+}

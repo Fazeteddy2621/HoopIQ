@@ -22,6 +22,8 @@
     "@fontsource/exo-2": "^5.3.1",
     "@hoopiq/shared": "*",
     "@tanstack/react-query": "^5.108.7",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.4",
