@@ -29,6 +29,13 @@
       "when": 1797023936529,
       "tag": "0003_hoopiq_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797172899216,
+      "tag": "0004_gemini_provider",
+      "breakpoints": true
     }
   ]
 }

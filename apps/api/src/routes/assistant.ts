@@ -6,7 +6,7 @@ import { aiConversations, aiMessages, aiReports, players, games, teams } from '.
 import { parse, teamParam, uuidParam } from '../lib/validate.ts';
 import { requireUser, requireTeam } from '../lib/auth.ts';
 import { HttpError, badRequest, notFound } from '../lib/errors.ts';
-import { AiProviderError, AiUnavailableError, type AiProvider } from '../ai/provider.ts';
+import { AiProviderError, AiUnavailableError, type AiProvider, type HistoryTurn } from '../ai/provider.ts';
 import { teamTools, CHAT_SYSTEM, REPORT_SYSTEM, groundLinks, filmBreakdown } from '../ai/tools.ts';
 import { aiUnavailable } from './ai.ts';
 
@@ -48,7 +48,13 @@ export default async function assistantRoutes(app: FastifyInstance, { db, ai }: 
     const team = (await db.query.teams.findFirst({ where: eq(teams.id, teamId) }))!;
     const prior = await db.select().from(aiMessages).where(eq(aiMessages.conversationId, conversationId)).orderBy(asc(aiMessages.createdAt));
     // Replay earlier successful turns exactly as the API returned them (append-only history).
-    const history = prior.filter((m) => m.role === 'assistant' && m.status === 'complete').flatMap((m) => m.transcript);
+    const history: HistoryTurn[] = [];
+    prior.forEach((m, i) => {
+      const q = prior[i - 1];
+      if (m.role === 'assistant' && m.status === 'complete' && q?.role === 'user') {
+        history.push({ provider: m.provider, transcript: m.transcript, question: q.content, answer: m.content });
+      }
+    });
     await db.insert(aiMessages).values({ conversationId, role: 'user', content: message, transcript: [] });
     const userText = `[Team: ${team.name}. Today: ${new Date().toISOString().slice(0, 10)}]\n${message}`;
     try {
@@ -56,7 +62,7 @@ export default async function assistantRoutes(app: FastifyInstance, { db, ai }: 
       const { text, citations } = groundLinks(r.text, r.toolOutputs);
       await db.insert(aiMessages).values({
         conversationId, role: 'assistant', content: text || '(No answer was returned.)', transcript: r.transcript,
-        citations, toolsUsed: [...new Set(r.toolsUsed)], usage: r.usage, model: r.model,
+        citations, toolsUsed: [...new Set(r.toolsUsed)], usage: r.usage, model: r.model, provider: ai.name,
       });
     } catch (e) {
       if (e instanceof AiUnavailableError) throw aiUnavailable();

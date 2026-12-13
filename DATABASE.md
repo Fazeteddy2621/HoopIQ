@@ -30,11 +30,11 @@ apply manually). To change the schema: edit `schema.ts`, run `npm run db:generat
 | `highlight_clips` | Clip of a video range: category, title, player, event type, `verified` (person-made or confirmed) | unique `ai_event_id` (one clip per AI play) |
 | `highlight_reels` | Player or team reel: kind (best/offense/defense/hustle/complete game/last 5/last 10/season/custom), title, `version` (optimistic concurrency), export status/progress/error, exported version + storage key | |
 | `reel_items` | Ordered, trimmed clips in a reel | PK (reel, position) |
-| `ai_conversations`, `ai_messages` | Assistant chats, private per user. Messages store the text shown, citations (grounded video links), tools used, usage, status (complete/error + error), and the raw API transcript replayed on the next turn | cascade with conversation |
+| `ai_conversations`, `ai_messages` | Assistant chats, private per user. Messages store the text shown, citations (grounded video links), tools used, usage, status (complete/error + error), the raw API transcript and the `provider` that wrote it (replayed raw only to the same provider) | cascade with conversation |
 | `ai_reports` | AI-written player/team/game reports with citations, tools used, model and usage | |
 | `video_periods` | Quarter/OT boundaries, always set or confirmed by a coach | PK (video, period); `end > start`; API rejects overlaps and out-of-range times |
 
-Migrations: `0000_init`, `0001_game_clock_updated` (clock last-write-wins timestamp), `0002_fixed_skreet` (video tables, notes → videos FK), `0003_hoopiq_ai` (AI runs, tracks, events, clips, reels, conversations, reports; partial unique index on `game_events.ai_event_id`).
+Migrations: `0000_init`, `0001_game_clock_updated` (clock last-write-wins timestamp), `0002_fixed_skreet` (video tables, notes → videos FK), `0003_hoopiq_ai` (AI runs, tracks, events, clips, reels, conversations, reports; partial unique index on `game_events.ai_event_id`), `0004_gemini_provider` (`ai_messages.provider`).
 
 Video timeline placement: a tracked event's video position is its own `video_ms` when set, otherwise
 `recorded_at − videos.video_start_at`. `video_start_at` defaults to the recording time in the file's

@@ -7,7 +7,7 @@ A basketball statistics, live-game tracking, and video-analysis platform for coa
 the **Basketball Tracker** (rosters, live games, stats) and **HoopIQ** (video analysis, reports,
 player development).
 
-> **Status: Phase 5 (HoopIQ AI) built and tested with a scripted AI in tests. It has not yet been run against the live AI API or real game film (it needs `ANTHROPIC_API_KEY`).** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
+> **Status: Phase 5 (HoopIQ AI) built and tested with a scripted AI in tests. It has not yet been run against a live AI service or real game film. It needs a Google Gemini key (`GEMINI_API_KEY`, the cheaper default) or a Claude key (`ANTHROPIC_API_KEY`).** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
 > honest checklist of what works, what's tested, and what is not built yet.
 
 ## What works today
@@ -67,7 +67,7 @@ player development).
     Adjust by matching one play, then fine-tune by ±1 s.
   - **Timestamp notes** on the video (they also appear in Notes), download of the original, and
     secure deletion that removes every file but keeps your notes.
-- **HoopIQ AI** (Phase 5, optional: needs `ANTHROPIC_API_KEY`, see [API_SETUP.md](API_SETUP.md)):
+- **HoopIQ AI** (Phase 5, optional: needs a Google Gemini or Claude API key, see [API_SETUP.md](API_SETUP.md)):
   - **AI review tab** on each video: pick the whole video or one quarter, describe both teams'
     jerseys, and see a cost estimate before starting. Progress, cost so far, retry from where it
     stopped, and cancel are shown while it runs.

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { AiUsage } from '../db/schema.ts';
 import {
   AiProviderError, windowAnalysisSchema, emptyUsage, addUsage,
-  type AiProvider, type AgentTool, type AgentResult, type Frame, type WindowContext,
+  type AiProvider, type AgentResult, type AgentRunOptions, type Frame, type WindowContext,
 } from './provider.ts';
 
 type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
@@ -35,7 +35,7 @@ Rules:
 - Event types: FG2_MADE, FG2_MISS, FG3_MADE, FG3_MISS, FT_MADE, FT_MISS, OREB, DREB, AST, STL, BLK, TOV (set turnover_type), PF (personal foul).
 - Frames are about a second apart, so fast actions may fall between frames. Say what limited you in notes.`;
 
-function windowPrompt(ctx: WindowContext, frames: Frame[]) {
+export function windowPrompt(ctx: WindowContext, frames: Frame[]) {
   return `Team "us": ${ctx.teamName}, wearing ${ctx.ourJersey}. Jersey numbers on our roster: ${ctx.rosterNumbers.join(', ') || 'unknown'}.
 Opponent ("opp")${ctx.opponent ? `: ${ctx.opponent}` : ''}, wearing ${ctx.oppJersey}.
 ${frames.length} frames follow, from ${frames[0]!.videoMs} ms to ${frames.at(-1)!.videoMs} ms of the video.`;
@@ -106,7 +106,7 @@ export class AnthropicProvider implements AiProvider {
     return this.usage(res.usage);
   }
 
-  async runAgent({ system, history, userText, tools, maxTurns = 8 }: { system: string; history: unknown[]; userText: string; tools: AgentTool[]; maxTurns?: number }): Promise<AgentResult> {
+  async runAgent({ system, history, userText, tools, maxTurns = 8 }: AgentRunOptions): Promise<AgentResult> {
     const defs: Anthropic.Beta.BetaTool[] = tools.map((t, i) => ({
       name: t.name,
       description: t.description,
@@ -114,7 +114,10 @@ export class AnthropicProvider implements AiProvider {
       // Cache the stable prefix (tools + system) across turns and conversations.
       ...(i === tools.length - 1 ? { cache_control: { type: 'ephemeral' as const } } : {}),
     }));
-    const prior = history as Anthropic.Beta.BetaMessageParam[];
+    // Our own earlier turns replay exactly as the API returned them; another provider's turns as plain text.
+    const prior: Anthropic.Beta.BetaMessageParam[] = history.flatMap((h) => (h.provider === this.name
+      ? h.transcript as Anthropic.Beta.BetaMessageParam[]
+      : [{ role: 'user' as const, content: h.question }, { role: 'assistant' as const, content: h.answer }]));
     const turn: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: userText }];
     const toolsUsed: string[] = [];
     const toolOutputs: string[] = [];

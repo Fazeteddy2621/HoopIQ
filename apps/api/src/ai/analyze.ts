@@ -11,7 +11,7 @@ import type { Storage } from '../video/storage.ts';
 import { run as runTool } from '../video/ffmpeg.ts';
 import { AiProviderError, AiUnavailableError, addUsage, type AiProvider, type Frame, type WindowAnalysis } from './provider.ts';
 import { syncClipForAiEvent } from './clips.ts';
-import { tokensPerFrame } from './index.ts';
+import { frameTokens } from './index.ts';
 
 export interface AnalyzeDeps { db: DB; config: AppConfig; storage: Storage; ai: AiProvider }
 
@@ -44,7 +44,7 @@ export function estimateCost(config: AppConfig, startMs: number, endMs: number, 
   const h = Math.round(w * ((height ?? 9) / (width ?? 16)));
   const windows = planWindows(startMs, endMs, ai.frameFps, ai.windowFrames, ai.windowOverlap);
   const frames = windows.reduce((n, wd) => n + wd.frameTimes.length, 0);
-  const inputTokens = frames * (tokensPerFrame(w, h) + 12) + windows.length * PROMPT_TOKENS;
+  const inputTokens = frames * (frameTokens(config, w, h) + 12) + windows.length * PROMPT_TOKENS;
   const outputTokens = windows.length * OUTPUT_TOKENS;
   const costUsd = inputTokens * ai.inputPricePerMTok / 1e6 + outputTokens * ai.outputPricePerMTok / 1e6;
   return { windows: windows.length, frames, inputTokens, outputTokens, costUsd: Math.round(costUsd * 100) / 100, frameWidth: w, frameHeight: h };

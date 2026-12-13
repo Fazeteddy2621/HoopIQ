@@ -57,6 +57,11 @@ export interface AgentTool {
   input: z.ZodObject;
   run(input: unknown): Promise<unknown>;
 }
+/**
+ * One earlier, successful chat turn. A provider replays `transcript` unchanged only if it wrote it
+ * (`provider` is its own name); turns written by another provider are replayed as plain question/answer text.
+ */
+export interface HistoryTurn { provider: string | null; transcript: unknown[]; question: string; answer: string }
 export interface AgentResult {
   text: string;
   /** Provider-specific message params for this turn, to be replayed unchanged next turn. */
@@ -68,12 +73,13 @@ export interface AgentResult {
   model: string;
 }
 
+export interface AgentRunOptions { system: string; history: HistoryTurn[]; userText: string; tools: AgentTool[]; maxTurns?: number }
 export interface AiProvider {
   readonly name: string;
   readonly model: string;
   readonly configured: boolean;
   analyzeWindow(ctx: WindowContext, frames: Frame[]): Promise<{ result: WindowAnalysis; usage: AiUsage }>;
-  runAgent(opts: { system: string; history: unknown[]; userText: string; tools: AgentTool[]; maxTurns?: number }): Promise<AgentResult>;
+  runAgent(opts: AgentRunOptions): Promise<AgentResult>;
 }
 
 export const emptyUsage = (): AiUsage => ({ inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, requests: 0, costUsd: 0 });
@@ -90,7 +96,7 @@ export class UnconfiguredProvider implements AiProvider {
   readonly model = '';
   readonly configured = false;
   private fail(): never {
-    throw new AiUnavailableError('HoopIQ AI is not configured on this server. An administrator must set ANTHROPIC_API_KEY (see API_SETUP.md).');
+    throw new AiUnavailableError('HoopIQ AI is not configured on this server. An administrator must set GEMINI_API_KEY or ANTHROPIC_API_KEY (see API_SETUP.md).');
   }
   analyzeWindow(): never { this.fail(); }
   runAgent(): never { this.fail(); }

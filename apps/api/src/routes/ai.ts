@@ -15,6 +15,7 @@ import type { Storage } from '../video/storage.ts';
 import type { VideoQueue } from '../video/queue.ts';
 import type { AiProvider } from '../ai/provider.ts';
 import { estimateCost } from '../ai/analyze.ts';
+import { aiUnavailableReason } from '../ai/index.ts';
 import { syncClipForAiEvent } from '../ai/clips.ts';
 import { loadVideo } from './videos.ts';
 
@@ -79,7 +80,7 @@ export default async function aiRoutes(app: FastifyInstance, { db, config, queue
         frameFps: config.ai.frameFps, frameWidth: config.ai.frameWidth, windowFrames: config.ai.windowFrames,
         inputPricePerMTok: config.ai.inputPricePerMTok, outputPricePerMTok: config.ai.outputPricePerMTok, maxRunCostUsd: config.ai.maxRunCostUsd,
       },
-      reason: ai.configured ? null : 'No AI provider is configured on this server (ANTHROPIC_API_KEY is not set).',
+      reason: ai.configured ? null : aiUnavailableReason(config) ?? 'AI is not available on this server.',
     };
   });
 

@@ -54,39 +54,50 @@ AI is **optional**. Without a key the server reports AI as unavailable. The page
 endpoint returns `503 ai_unavailable`, and nothing is made up. Statistics, notes, film breakdowns,
 hand-made clips and highlight reels all work without AI.
 
+Two providers are supported. Set **one** key; the server uses whichever is set (Gemini if both).
+
+| Provider | Key | Default model | Default prices used for estimates (per 1M tokens, in / out) |
+|---|---|---|---|
+| **Google Gemini** (Google AI Studio) — cheaper | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), from aistudio.google.com → Get API key | `gemini-3.6-flash` | $1.50 / $7.50 (Google's list price from Jan 1, 2027; half that until Dec 31, 2026) |
+| Anthropic Claude | `ANTHROPIC_API_KEY`, from the Claude Console | the current Claude Opus model | $4 / $20 |
+
+Keys are **backend only**: the API and the worker read them; they are never sent to the browser.
+Google's free tier has low rate limits and Google may use free-tier data to improve its products;
+use a paid (billing-enabled) key for team footage of minors.
+
 | Variable | Default | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | — | Claude API key (from the Claude Console). **Backend only**: it is read by the API and the worker, never sent to the browser. Setting it turns AI on |
-| `AI_PROVIDER` | `anthropic` if a key is set, else `none` | Set `none` to switch AI off while keeping the key |
-| `AI_MODEL` | the current Claude Opus model | Model used for video analysis, chat and reports |
-| `AI_VISION_EFFORT`, `AI_CHAT_EFFORT` | `medium` | Reasoning effort (`low`…`max`). Higher = slower, more tokens |
+| `AI_PROVIDER` | the provider whose key is set, else `none` | `gemini`, `anthropic` or `none` (switch AI off while keeping a key) |
+| `AI_MODEL` | see table above | Model for video analysis, chat and reports (e.g. `gemini-3.5-flash-lite` for lower cost, lower accuracy) |
+| `AI_VISION_EFFORT`, `AI_CHAT_EFFORT` | `medium` | Reasoning depth (`low`…`max`). Gemini maps to thinking level low / medium / high |
+| `AI_GEMINI_MEDIA_RESOLUTION` | `medium` | Gemini only: detail per frame. `low` ≈ 280 tokens, `medium` ≈ 560, `high` ≈ 1,120. Jersey numbers need at least `medium` |
 | `AI_FRAME_FPS` | 1 | Frames sampled per second of video |
 | `AI_FRAME_WIDTH` | 768 | Frames are scaled to this width (JPEG) before sending |
 | `AI_WINDOW_FRAMES`, `AI_WINDOW_OVERLAP` | 10, 2 | Frames per request, and frames shared by consecutive requests (plays on a boundary are seen twice and de-duplicated) |
 | `AI_IDENTITY_THRESHOLD` | 0.8 | Minimum jersey-read confidence before a player is *suggested* |
-| `AI_INPUT_PRICE_PER_MTOK`, `AI_OUTPUT_PRICE_PER_MTOK` | 4, 20 | USD per million tokens, used for estimates and the running cost. Update if your pricing differs |
+| `AI_INPUT_PRICE_PER_MTOK`, `AI_OUTPUT_PRICE_PER_MTOK` | per provider, above | USD per million tokens, used for estimates and the running cost. **Update these if you change model or Google's prices change** |
 | `AI_MAX_RUN_COST_USD` | 100 | An analysis whose estimate is above this is refused, and a run stops if its actual cost passes it |
 
 The worker (`npm run worker`, or `VIDEO_WORKER=embedded`) runs analysis and reel exports. It needs
-the same key and ffmpeg. Requests use the provider's server-side refusal fallback
-(`fallbacks: "default"`): if the model declines a request for safety reasons, the API retries it
-on a fallback model, and that is billed as described in the provider's documentation.
+the same key and ffmpeg. With Claude, requests use its server-side refusal fallback
+(`fallbacks: "default"`). With Gemini, a safety block is reported as "declined" and the window
+can be retried or skipped by the coach; it is never filled in.
 
 **Cost.** A coach picks the range (whole video or one quarter) and sees an estimate before
-starting. The cost so far is shown while it runs and stored on the run. Estimates at the defaults
-(1 frame/s, 768×432 frames ≈ 450 image tokens each, 10 frames per request):
+starting. The cost so far is shown while it runs and stored on the run, computed from the token
+counts the provider returns (Gemini output includes thinking tokens). Estimates at the defaults
+(1 frame/s, 10 frames per request, output budgeted at 1,500 tokens per request):
 
-| Footage analysed | Requests | Estimated cost |
-|---|---|---|
-| 8 minutes (one quarter of running time) | 60 | ≈ $3 |
-| 32 minutes | 240 | ≈ $13 |
-| 60 minutes | 450 | ≈ $24 |
-| 90 minutes | 675 | ≈ $36 |
+| Footage analysed | Requests | Gemini (`gemini-3.6-flash`, medium detail) | Claude |
+|---|---|---|---|
+| 8 minutes | 60 | ≈ $1.30 | ≈ $3 |
+| 32 minutes | 240 | ≈ $5.30 | ≈ $13 |
+| 60 minutes | 450 | ≈ $9.90 | ≈ $24 |
+| 90 minutes | 675 | ≈ $15 | ≈ $36 |
 
-These are estimates from the token formula (output budgeted at 1,500 tokens per request). Real
-costs on real game footage **have not been measured yet**. Chat answers and reports cost cents
-each (a few thousand tokens of statistics per answer). Lower `AI_FRAME_FPS` or analyse one quarter
-at a time to spend less.
+These come from the token formula; real costs on real game footage **have not been measured
+yet**. Gemini at `low` detail is about 20% cheaper but reads jersey numbers less reliably. Chat
+answers and reports cost cents or less each.
 
 **What the AI does and does not do (limitations).**
 - It **suggests** plays (shots, rebounds, assists, steals, blocks, turnovers with type, fouls,

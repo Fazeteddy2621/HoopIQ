@@ -159,7 +159,9 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | Film breakdown per player (works without AI) | ✅ | `ai.test.ts`, e2e |
 | Assistant chat: team-scoped tools, private conversations, grounded video links, failed turns stored as failures, transcript replay | ✅ | `ai.test.ts` (scripted provider). Not run against the live API |
 | AI reports (team / player / game) | ✅ | `ai.test.ts` (scripted provider). Not run against the live API |
-| Live API run on real game film (accuracy, real cost, latency) | ⬜ | Needs `ANTHROPIC_API_KEY` and real recordings. Not done |
+| Google Gemini provider (AI Studio key): frames + JSON schema output, thinking level, media resolution, cost from usage incl. thinking tokens, safety blocks, key errors, tool loop with thought signatures | ✅ | `ai-gemini.test.ts` with a mocked HTTP layer (key only in the `x-goog-api-key` header). Not run against the live API |
+| Provider selection (`AI_PROVIDER`, key-based default), per-provider cost estimate, chat history safe across provider switches | ✅ | `ai-gemini.test.ts` |
+| Live API run on real game film (accuracy, real cost, latency) | ⬜ | Needs `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`) and real recordings. Not done |
 | Continuous multi-object tracking at full frame rate, scoreboard OCR for quarter detection | ⬜ | Needs a dedicated computer-vision service. Analysis samples 1 frame/s, so fast plays can be missed |
 | Streaming chat answers | ⬜ | Answers appear when complete |
 
@@ -182,3 +184,5 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | 2026-12-11 | Phase 5: api integration (incl. AI pipeline with a scripted provider, mocked-HTTP Claude provider, real MP4 reel export) | 77 passed; `ai.test.ts` 3 consecutive runs |
 | 2026-12-11 | Phase 5: e2e (all specs, 4 profiles) | 27 passed. First full run had 3 failures from a video.spec assertion on the old AI wording (updated); `ai.spec.ts` passed on its own afterwards (2 passed, 2 skipped by design) |
 | 2026-12-11 | Phase 5: live AI API | **Not run**: no `ANTHROPIC_API_KEY` in this environment |
+| 2026-12-13 | Gemini provider: api integration (incl. `ai-gemini.test.ts`) | 83 passed |
+| 2026-12-13 | Gemini provider: e2e (all specs, 4 profiles) | 26 passed, 1 failed: the desktop interrupted-upload test (unrelated to AI) failed once, then passed 4/4 on repeat. Intermittent; not yet diagnosed |

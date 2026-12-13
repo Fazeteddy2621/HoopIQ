@@ -499,6 +499,8 @@ export const aiMessages = pgTable('ai_messages', {
   error: text('error'),
   usage: jsonb('usage').$type<AiUsage>(),
   model: text('model'),
+  /** Provider that wrote `transcript` ('anthropic' | 'gemini'); its turns are replayed raw only to the same provider. */
+  provider: text('provider'),
   createdAt: createdAt(),
 }, (t) => [index('ai_messages_conv_idx').on(t.conversationId, t.createdAt)]);
 
