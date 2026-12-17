@@ -21,6 +21,8 @@ export function redisConnection(url: string) {
     password: u.password ? decodeURIComponent(u.password) : undefined,
     db: u.pathname.length > 1 ? Number(u.pathname.slice(1)) : 0,
     tls: u.protocol === 'rediss:' ? {} : undefined,
+    // Look up both IPv4 and IPv6: some hosts' private networks (e.g. Railway's) resolve to IPv6 only.
+    family: 0,
     // Required by BullMQ workers (blocking commands); harmless for producers.
     maxRetriesPerRequest: null,
   };

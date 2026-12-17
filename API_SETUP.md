@@ -16,6 +16,8 @@ jobs are saved as *Queued*; processing starts when the worker can reach Redis.
 
 ## Deployment (Docker)
 
+Step-by-step hosting with HTTPS: [DEPLOY.md](DEPLOY.md).
+
 `docker compose up --build` runs the whole prototype: one app container (web app + API + embedded
 video worker, ffmpeg included) plus Postgres 17 and Redis 7, with data in named volumes. Set these
 in a `.env` file next to `docker-compose.yml` before exposing it beyond your own network:

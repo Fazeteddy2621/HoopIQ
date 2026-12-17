@@ -15,7 +15,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: BASE_URL ?? 'http://localhost:5174', trace: 'off' },
+  // E2E_INSECURE_TLS: accept a self-signed/local certificate (testing the HTTPS setup on localhost).
+  use: { baseURL: BASE_URL ?? 'http://localhost:5174', trace: 'off', ignoreHTTPSErrors: !!process.env.E2E_INSECURE_TLS },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'ipad-landscape', use: { ...devices['iPad Pro 11 landscape'], browserName: 'chromium' } },

@@ -36,7 +36,6 @@ COPY --from=build /app/apps/web/dist apps/web/dist
 ENV PORT=3001 HOST=0.0.0.0 WEB_DIST=/app/apps/web/dist VIDEO_DIR=/data/videos VIDEO_WORKER=embedded AI_FEATURES=off
 RUN mkdir -p /data/videos && chown -R ubuntu:ubuntu /data
 USER ubuntu
-VOLUME ["/data"]
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD node -e "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 # The API runs migrations on start, then serves the web app, the API and the embedded video worker.

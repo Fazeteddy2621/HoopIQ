@@ -1,0 +1,27 @@
+# Add HTTPS on your own server:
+#   DOMAIN=hoopiq.example.com docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+# DOMAIN must point at this server (a DNS A record), and ports 80 and 443 must be open.
+services:
+  app:
+    # Only Caddy talks to the app; it is not published on port 3001.
+    ports: !reset []
+    environment:
+      COOKIE_SECURE: "true"
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN to your domain name, e.g. DOMAIN=hoopiq.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+volumes:
+  caddy_data:
+  caddy_config:

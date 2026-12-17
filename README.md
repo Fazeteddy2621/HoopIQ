@@ -112,9 +112,9 @@ Open http://localhost:3001, create an account and a team. From an iPad or iPhone
 network, open `http://<your-computer-ip>:3001`. The database, Redis and the uploaded videos are kept
 in Docker volumes, so they survive restarts (`docker compose down -v` deletes them).
 
-Before putting it on the internet: serve it over HTTPS (a TLS proxy in front of port 3001), set
-`COOKIE_SECURE=true` and a strong `POSTGRES_PASSWORD` (in a `.env` file next to
-`docker-compose.yml`).
+**Put it online with HTTPS** (works anywhere, offline tracking on iPhone/iPad, share links for
+anyone): follow [DEPLOY.md](DEPLOY.md). It covers Railway (easiest) or your own server with
+automatic certificates.
 
 ## Develop (without Docker)
 
@@ -144,5 +144,6 @@ npm run typecheck
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, structure, key design decisions |
 | [DATABASE.md](DATABASE.md) | Schema, constraints, statistical-integrity rules |
+| [DEPLOY.md](DEPLOY.md) | Putting HoopIQ online with HTTPS (Railway or your own server) |
 | [API_SETUP.md](API_SETUP.md) | Environment variables, deployment, external services, AI cost estimates and limitations |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Workflow, phase plan, and the development checklist |

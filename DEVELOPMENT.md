@@ -179,7 +179,8 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | HoopIQ tab says HoopIQ AI is coming in a future update (video features stay available) | ✅ | e2e `video.spec.ts` |
 | About page (HoopIQ and the developer), in the sidebar and the iPhone More menu | ✅ | e2e `about.spec.ts` on 4 devices |
 | Logo renders in every place it appears (unique SVG ids per copy; a hidden sidebar copy no longer blanks the others on iPhone) | ✅ | Screenshot check on iPhone and desktop |
-| Hosting on the internet (domain, HTTPS) | ⬜ | Needs a host and an account chosen by the team. See API_SETUP.md → Deployment |
+| HTTPS deployment kit: `railway.json` (Dockerfile build, health check), `docker-compose.https.yml` + `deploy/Caddyfile` (automatic certificates, http→https, HSTS, app not exposed), Redis over IPv6 private networks, step-by-step [DEPLOY.md](DEPLOY.md) | ✅ | Caddy setup run here on `localhost` with a local CA: redirect, `Secure` cookie, HSTS, app port closed; browser e2e over HTTPS incl. offline tracking on desktop + iPad |
+| Actually online on a public address | ⬜ | Needs an account with a host (Railway or a server) created by the team; follow DEPLOY.md. The Railway path has not been run (no account here) |
 
 ## Test log
 | Date | Suite | Result |
@@ -207,3 +208,4 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | 2026-12-17 | Prototype: e2e (all specs, 4 profiles, AI off) | 29 passed, 0 failed (AI spec skipped with AI off; device-specific tests skipped on other devices) |
 | 2026-12-17 | Prototype: e2e against the Docker container (desktop + iPhone: clips, game, roster, season) | 11 passed. 1 failed only because the container's sign-in rate limit (10/min per IP) blocked the 12th sign-up in a minute, which is the limiter working |
 | 2026-12-17 | About page + AI coming-soon card: e2e (all specs, 4 profiles) | 33 passed, 0 failed |
+| 2026-12-17 | HTTPS via Caddy (local CA) against the Docker image: e2e live game + offline on desktop/iPad, clips/share/about on iPad + iPhone | 10 passed (offline test needs a trusted certificate: passed once the local CA was trusted, as a real certificate is) |
