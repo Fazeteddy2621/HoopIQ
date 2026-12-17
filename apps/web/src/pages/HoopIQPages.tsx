@@ -193,6 +193,15 @@ export function ProcessingPage() {
 function AiStatusCard() {
   const status = useAiStatus();
   const s = status.data;
+  // AI on hold: no AI status at all, just the way to Highlights.
+  if (!s?.enabled) {
+    return (
+      <div className="card" style={{ marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }} data-testid="highlights-card">
+        <div style={{ flex: 1, minWidth: 220 }}><strong>Highlights</strong> <span className="muted">Make clips on any video (Clips tab), then build and export reels.</span></div>
+        <Link className="btn btn-ghost btn-sm" to="/hoopiq/highlights">Open Highlights</Link>
+      </div>
+    );
+  }
   return (
     <div className="card" style={{ marginBottom: 20, display: 'grid', gap: 10 }} data-testid="ai-status">
       {status.isPending && <span className="muted">Checking AI analysis…</span>}

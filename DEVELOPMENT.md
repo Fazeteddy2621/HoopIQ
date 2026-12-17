@@ -16,7 +16,8 @@ Rule: a checklist item is only ticked when its behaviour is covered by a passing
 2. **Basketball Tracker** ✅: live game, scoreboard, clock, stats, lineups, subs, minutes, undo, corrections, offline outbox
 3. **Season management** ✅: game history, profiles, notes, analytics, CSV/PDF export
 4. **HoopIQ infrastructure** ✅: resumable uploads, storage, video library/player, jobs, processing center, quarter timeline
-5. **HoopIQ AI** 🟡: identification, event detection & human verification, highlights & reels, film breakdown, chat, reports. Built and tested with a scripted AI; not yet run against the live API or real film
+5. **HoopIQ AI** ⏸ on hold (`AI_FEATURES=off`): identification, event detection & human verification, highlights & reels, film breakdown, chat, reports. Built and tested with a scripted AI; not yet run against the live API or real film
+   - **Working prototype** ✅: everything without AI, plus clip folders, share links and a one-command Docker package
 6. Player development
 7. Team development
 8. Final optimization: sync hardening, security, performance, accessibility
@@ -165,6 +166,18 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | Continuous multi-object tracking at full frame rate, scoreboard OCR for quarter detection | ⬜ | Needs a dedicated computer-vision service. Analysis samples 1 frame/s, so fast plays can be missed |
 | Streaming chat answers | ⬜ | Answers appear when complete |
 
+### Working prototype — AI on hold
+| Item | Status | Evidence |
+|---|---|---|
+| `AI_FEATURES` switch (default off): server reports AI as switched off whatever keys are set; AI tab, assistant, AI reports and AI pipeline stages hidden; highlights hide AI filters | ✅ | `ai.test.ts`, `ai-gemini.test.ts` (off state); e2e `video.spec.ts` (no AI stages, Highlights card); `ai.spec.ts` runs only with `E2E_AI=1` |
+| Clips tab on every video (make, play, delete); deleting a clip marks reels that used it as changed | ✅ | e2e `clips.spec.ts`; `ai.test.ts` |
+| Clip folders named by the user: create (empty or with clips), add (no duplicates), reorder, remove, rename, delete (clips kept); team-only access | ✅ | `shares.test.ts`; e2e `clips.spec.ts` on 4 devices |
+| Share links for one clip or a folder: frozen snapshot rendered to its own MP4 (never the full recording), 1/7/30-day expiry, revoke deletes the file, unknown/expired/revoked → 404, noindex, rate limit, Range + download | ✅ | `shares.test.ts` (ffprobe: shared file is the clip length, not the game); e2e opens the link signed out, plays, seeks by chapter, downloads, then sees it stop after revoke |
+| Reels from hand-made clips, exported to MP4, without AI | ✅ | e2e `clips.spec.ts` |
+| API serves the built web app (`WEB_DIST`): app shell for `/` and client routes, cached hashed assets, JSON 404s under `/api` | ✅ | `web-serve.test.ts` |
+| Docker: `docker compose up --build` (app + Postgres 17 + Redis 7, ffmpeg in the image, volumes) | ✅ | Image built and started in this environment; browser e2e run against the container (`E2E_BASE_URL=http://localhost:3001`): roster, live game, offline, season, clips/folders/share/reel |
+| Hosting on the internet (domain, HTTPS) | ⬜ | Needs a host and an account chosen by the team. See API_SETUP.md → Deployment |
+
 ## Test log
 | Date | Suite | Result |
 |---|---|---|
@@ -186,3 +199,7 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | 2026-12-11 | Phase 5: live AI API | **Not run**: no `ANTHROPIC_API_KEY` in this environment |
 | 2026-12-13 | Gemini provider: api integration (incl. `ai-gemini.test.ts`) | 83 passed |
 | 2026-12-13 | Gemini provider: e2e (all specs, 4 profiles) | 26 passed, 1 failed: the desktop interrupted-upload test (unrelated to AI) failed once, then passed 4/4 on repeat. Intermittent; not yet diagnosed |
+| 2026-12-17 | Prototype: shared unit | 55 passed |
+| 2026-12-17 | Prototype: api integration (incl. `shares.test.ts`, `web-serve.test.ts`) | 92 passed |
+| 2026-12-17 | Prototype: e2e (all specs, 4 profiles, AI off) | 29 passed, 0 failed (AI spec skipped with AI off; device-specific tests skipped on other devices) |
+| 2026-12-17 | Prototype: e2e against the Docker container (desktop + iPhone: clips, game, roster, season) | 11 passed. 1 failed only because the container's sign-in rate limit (10/min per IP) blocked the 12th sign-up in a minute, which is the limiter working |

@@ -21,12 +21,15 @@ export const config = {
   logLevel: env('LOG_LEVEL', 'info'),
   /** Max sign-in / sign-up attempts per IP per minute (brute-force protection). */
   authRateLimit: Number(env('AUTH_RATE_LIMIT_PER_MIN', '10')),
+  publicShareRateLimit: Number(env('PUBLIC_SHARE_RATE_LIMIT_PER_MIN', '120')),
 
   // ── Video (Phase 4) ──
   /** 'local' (filesystem under VIDEO_DIR) or 's3' (any S3-compatible object store). */
   storageDriver: env('STORAGE_DRIVER', 'local') as 'local' | 's3',
   /** Local storage root, and the staging area for upload parts on every driver (API + worker must share it). */
   videoDir: path.resolve(env('VIDEO_DIR', REPO_DATA)),
+  /** Built web app (apps/web/dist) to serve from the API, so web + API share one origin. Empty = API only (dev uses Vite). */
+  webDist: env('WEB_DIST', ''),
   s3: {
     endpoint: process.env.S3_ENDPOINT || undefined,
     region: env('S3_REGION', 'us-east-1'),
@@ -65,6 +68,8 @@ export const config = {
     const provider = env('AI_PROVIDER', geminiApiKey ? 'gemini' : anthropicApiKey ? 'anthropic' : 'none') as AiProviderName;
     const gemini = provider === 'gemini';
     return {
+      /** AI features are on hold: off unless AI_FEATURES=on. When off, the app hides every AI screen and no AI provider is used. */
+      enabled: env('AI_FEATURES', 'off') === 'on',
       provider, anthropicApiKey, geminiApiKey,
       model: env('AI_MODEL', gemini ? 'gemini-3.6-flash' : 'claude-opus-5-5'),
       /** Gemini only: detail per frame (low ≈ 280, medium ≈ 560, high ≈ 1120 tokens). Jersey numbers need at least medium. */

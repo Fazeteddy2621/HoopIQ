@@ -1,0 +1,49 @@
+# One-command prototype:  docker compose up --build   →  http://localhost:3001
+# Video files and the database live in named volumes, so they survive restarts.
+services:
+  app:
+    build: .
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: postgres://hoopiq:${POSTGRES_PASSWORD:-hoopiq-local}@db:5432/hoopiq
+      REDIS_URL: redis://redis:6379
+      # Set to true when the app is served over HTTPS (behind a TLS proxy).
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # AI features are on hold in this version.
+      AI_FEATURES: "off"
+    volumes:
+      - videos:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: hoopiq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hoopiq-local}
+      POSTGRES_DB: hoopiq
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hoopiq -d hoopiq"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+volumes:
+  videos:
+  pgdata:
+  redisdata:

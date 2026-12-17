@@ -1,4 +1,8 @@
 import { expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 
 export const uniq = () => `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
 
@@ -104,4 +108,39 @@ export async function readDownload(page: Page, trigger: () => Promise<unknown>) 
   const [d] = await Promise.all([page.waitForEvent('download'), trigger()]);
   const fs = await import('node:fs/promises');
   return { name: d.suggestedFilename(), text: (await fs.readFile((await d.path())!)).toString('utf8') };
+}
+
+const E2E_DB = process.env.E2E_DATABASE_URL ?? 'postgres://hoopiq:hoopiq@localhost:5432/hoopiq_e2e';
+/** Runs SQL against the e2e database (used only to seed what the app cannot create on its own). */
+export const sql = (q: string) => execFileSync('psql', [E2E_DB, '-v', 'ON_ERROR_STOP=1', '-qtAc', q], { encoding: 'utf8' }).trim();
+
+/** A 40 s 640x360 H.264/AAC test recording (generated once). */
+export function clipFixture() {
+  const dir = path.resolve('test-results/fixtures');
+  const file = path.join(dir, 'clip-game.mp4');
+  mkdirSync(dir, { recursive: true });
+  if (!existsSync(file)) {
+    execFileSync('ffmpeg', ['-hide_banner', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=40',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=40', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', file]);
+  }
+  return file;
+}
+
+/** Uploads through the real resumable-upload API, waits for processing, and marks Q1 from 0:00. */
+export async function uploadVideo(page: Page, teamId: string, gameId: string | null, file: string, title = 'Test game video') {
+  const buf = readFileSync(file);
+  const r = await page.request.post(`/api/teams/${teamId}/videos`, { data: { filename: path.basename(file), size: buf.length, contentType: 'video/mp4', title, gameId, consent: true } });
+  expect(r.status()).toBe(201);
+  const { video, upload } = await r.json();
+  for (let n = 1; n <= upload.partCount; n++) {
+    const part = buf.subarray((n - 1) * upload.partSize, n * upload.partSize);
+    const put = await page.request.put(`/api/videos/${video.id}/parts/${n}`, {
+      data: part, headers: { 'content-type': 'application/octet-stream', 'x-part-sha256': createHash('sha256').update(part).digest('hex') },
+    });
+    expect(put.ok()).toBe(true);
+  }
+  expect((await page.request.post(`/api/videos/${video.id}/complete`)).ok()).toBe(true);
+  await expect.poll(async () => (await (await page.request.get(`/api/videos/${video.id}`)).json()).video.status, { timeout: 90_000 }).toBe('ready');
+  expect((await page.request.put(`/api/videos/${video.id}/periods`, { data: { periods: [{ period: 1, startMs: 0, endMs: null }] } })).ok()).toBe(true);
+  return video.id as string;
 }

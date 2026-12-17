@@ -519,3 +519,50 @@ export const aiReports = pgTable('ai_reports', {
   createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
 }, (t) => [index('ai_reports_team_idx').on(t.teamId, t.createdAt)]);
+
+/** A user-named folder of clips (a clip can be in many folders; deleting a folder keeps its clips). */
+export const clipFolders = pgTable('clip_folders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index('clip_folders_team_idx').on(t.teamId, t.name)]);
+
+export const clipFolderItems = pgTable('clip_folder_items', {
+  folderId: uuid('folder_id').notNull().references(() => clipFolders.id, { onDelete: 'cascade' }),
+  clipId: uuid('clip_id').notNull().references(() => highlightClips.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  addedAt: ts('added_at').notNull().default(sql`now()`),
+}, (t) => [primaryKey({ columns: [t.folderId, t.clipId] })]);
+
+/** What a share link plays: a frozen copy of the clip ranges at the time the link was made. */
+export interface ShareItem { clipId: string; videoId: string; startMs: number; endMs: number; title: string }
+
+/**
+ * A link anyone with the token can open, without signing in. It serves only a video rendered from the
+ * snapshotted clip ranges (never the full game recording). Revoked or expired links stop working.
+ */
+export const shareLinks = pgTable('share_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  token: text('token').notNull(),
+  teamId: uuid('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<'clip' | 'folder'>().notNull(),
+  clipId: uuid('clip_id').references(() => highlightClips.id, { onDelete: 'set null' }),
+  folderId: uuid('folder_id').references(() => clipFolders.id, { onDelete: 'set null' }),
+  title: text('title').notNull(),
+  items: jsonb('items').$type<ShareItem[]>().notNull(),
+  status: text('status').$type<'queued' | 'rendering' | 'ready' | 'failed'>().notNull().default('queued'),
+  progress: real('progress').notNull().default(0),
+  error: text('error'),
+  fileKey: text('file_key'),
+  durationMs: integer('duration_ms').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  expiresAt: ts('expires_at').notNull(),
+  revokedAt: ts('revoked_at'),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('share_links_token_uq').on(t.token),
+  index('share_links_team_idx').on(t.teamId, t.createdAt),
+]);

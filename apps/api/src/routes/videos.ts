@@ -15,6 +15,7 @@ import { requireUser, requireTeam, type Role } from '../lib/auth.ts';
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors.ts';
 import { stagingDir, type Storage } from '../video/storage.ts';
 import { videoPrefix } from '../video/process.ts';
+import { sendStored } from '../video/send.ts';
 import type { VideoQueue } from '../video/queue.ts';
 
 const EXT = /\.(mp4|m4v|mov)$/i;
@@ -101,23 +102,6 @@ function publicVideo(v: typeof videos.$inferSelect) {
 
 const expectedPartSize = (v: typeof videos.$inferSelect, n: number) =>
   n < v.partCount ? v.partSize : v.sizeBytes - v.partSize * (v.partCount - 1);
-
-function parseRange(header: string | undefined, size: number) {
-  if (!header) return null;
-  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-  if (!m || (m[1] === '' && m[2] === '')) return 'invalid' as const;
-  let start: number;
-  let end: number;
-  if (m[1] === '') {
-    start = Math.max(0, size - Number(m[2]));
-    end = size - 1;
-  } else {
-    start = Number(m[1]);
-    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
-  }
-  if (start > end || start >= size) return 'invalid' as const;
-  return { start, end };
-}
 
 export default async function videoRoutes(app: FastifyInstance, { db, config, storage, queue }: VideoDeps) {
   // Upload parts arrive as raw bytes and are streamed straight to disk (never buffered in memory).
@@ -355,22 +339,8 @@ export default async function videoRoutes(app: FastifyInstance, { db, config, st
     };
   });
 
-  async function sendObject(reply: FastifyReply, key: string, contentType: string, range: string | undefined, download?: string) {
-    const signed = await storage.signedUrl(key, 3600, contentType);
-    if (signed) return reply.redirect(signed, 302);
-    const size = await storage.size(key);
-    if (size === null) throw notFound('File not found in storage');
-    reply.header('Accept-Ranges', 'bytes').header('Content-Type', contentType).header('Cache-Control', 'private, max-age=3600');
-    if (download) reply.header('Content-Disposition', `attachment; filename="${download.replace(/["\\\r\n]/g, '_')}"`);
-    const r = parseRange(range, size);
-    if (r === 'invalid') return reply.code(416).header('Content-Range', `bytes */${size}`).send();
-    if (r) {
-      reply.code(206).header('Content-Range', `bytes ${r.start}-${r.end}/${size}`).header('Content-Length', r.end - r.start + 1);
-      return reply.send(await storage.readStream(key, r));
-    }
-    reply.header('Content-Length', size);
-    return reply.send(await storage.readStream(key));
-  }
+  const sendObject = (reply: FastifyReply, key: string, contentType: string, range: string | undefined, download?: string) =>
+    sendStored(storage, reply, key, contentType, range, { download });
 
   /** Playback: the browser-friendly copy when one was made, otherwise the original. Supports Range. */
   app.get('/videos/:id/stream', async (req, reply) => {

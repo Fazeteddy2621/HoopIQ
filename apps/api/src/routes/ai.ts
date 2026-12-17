@@ -74,6 +74,8 @@ export default async function aiRoutes(app: FastifyInstance, { db, config, queue
   app.get('/ai/status', async (req) => {
     requireUser(req);
     return {
+      /** Whether the app shows AI features at all (AI_FEATURES=on). */
+      enabled: config.ai.enabled,
       configured: ai.configured, provider: ai.name, model: ai.configured ? ai.model : null,
       features: { videoAnalysis: ai.configured, chat: ai.configured, reports: ai.configured },
       analysis: {

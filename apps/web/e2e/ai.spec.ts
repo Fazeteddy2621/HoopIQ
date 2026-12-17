@@ -1,9 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { signUpWithTeam, seedPlayers, seedFinalGame } from './helpers.ts';
+import { signUpWithTeam, seedPlayers, seedFinalGame, clipFixture, uploadVideo, sql } from './helpers.ts';
 
 /**
  * HoopIQ AI review, highlights and assistant, end to end. The e2e server runs WITHOUT an AI key, so:
@@ -12,38 +10,7 @@ import { signUpWithTeam, seedPlayers, seedFinalGame } from './helpers.ts';
  *    them, to exercise the human review flow: confirm (with a corrected player), link to a play already
  *    tracked live (no double count), reject, then highlights and a real MP4 reel export.
  */
-const DB = process.env.E2E_DATABASE_URL ?? 'postgres://hoopiq:hoopiq@localhost:5432/hoopiq_e2e';
-const DIR = path.resolve('test-results/fixtures');
-const CLIP = path.join(DIR, 'ai-game.mp4');
-
-function fixture() {
-  mkdirSync(DIR, { recursive: true });
-  if (!existsSync(CLIP)) {
-    execFileSync('ffmpeg', ['-hide_banner', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=40',
-      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=40', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', CLIP]);
-  }
-}
-const sql = (q: string) => execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-qtAc', q], { encoding: 'utf8' }).trim();
-
-/** Uploads through the real resumable-upload API and waits for processing. */
-async function uploadVideo(page: Page, teamId: string, gameId: string) {
-  const buf = readFileSync(CLIP);
-  const r = await page.request.post(`/api/teams/${teamId}/videos`, { data: { filename: 'ai-game.mp4', size: buf.length, contentType: 'video/mp4', title: 'AI review game', gameId, consent: true } });
-  expect(r.status()).toBe(201);
-  const { video, upload } = await r.json();
-  for (let n = 1; n <= upload.partCount; n++) {
-    const part = buf.subarray((n - 1) * upload.partSize, n * upload.partSize);
-    const put = await page.request.put(`/api/videos/${video.id}/parts/${n}`, {
-      data: part, headers: { 'content-type': 'application/octet-stream', 'x-part-sha256': createHash('sha256').update(part).digest('hex') },
-    });
-    expect(put.ok()).toBe(true);
-  }
-  expect((await page.request.post(`/api/videos/${video.id}/complete`)).ok()).toBe(true);
-  await expect.poll(async () => (await (await page.request.get(`/api/videos/${video.id}`)).json()).video.status, { timeout: 90_000 }).toBe('ready');
-  // Period 1 starts at 0:00 so suggestions can be placed on the game clock.
-  expect((await page.request.put(`/api/videos/${video.id}/periods`, { data: { periods: [{ period: 1, startMs: 0, endMs: null }] } })).ok()).toBe(true);
-  return video.id as string;
-}
+const CLIP = clipFixture();
 
 function seedSuggestions(teamId: string, videoId: string, p1: string) {
   const run = sql(`insert into ai_runs (video_id, team_id, status, provider, model, start_ms, end_ms, done_ms, our_jersey, opp_jersey, frames_analyzed, windows_total, windows_done, usage, finished_at)
@@ -57,16 +24,16 @@ function seedSuggestions(teamId: string, videoId: string, p1: string) {
 }
 
 test('AI suggestions are reviewed by a person before they count; highlights and the assistant', async ({ page }, info) => {
+  test.skip(!process.env.E2E_AI, 'AI features are on hold. Run with E2E_AI=1 to test them (server gets AI_FEATURES=on)');
   test.skip(info.project.name !== 'desktop' && info.project.name !== 'ipad-landscape', 'AI review runs on desktop and iPad');
   test.setTimeout(240_000);
-  fixture();
   await signUpWithTeam(page);
   const teamId = await seedPlayers(page);
   // A final game where #1's three was already tracked live at 5:00 of the first quarter.
   const gameId = await seedFinalGame(page, teamId, 'Hawks', '2026-11-20', [{ type: 'FG3_MADE', player: 1 }]);
   const roster = (await (await page.request.get(`/api/teams/${teamId}/players`)).json()).players as { id: string; jerseyNumber: string }[];
   const pid = (n: number) => roster.find((p) => p.jerseyNumber === String(n))!.id;
-  const videoId = await uploadVideo(page, teamId, gameId);
+  const videoId = await uploadVideo(page, teamId, gameId, CLIP, 'AI review game');
   seedSuggestions(teamId, videoId, pid(1));
   const season = async () => (await (await page.request.get(`/api/teams/${teamId}/stats`)).json()).season;
   const boxBefore = await season();
@@ -147,7 +114,7 @@ test('AI suggestions are reviewed by a person before they count; highlights and 
   const reelId = page.url().split('/').pop()!;
   const file = await page.request.get(`/api/reels/${reelId}/download`);
   expect(file.headers()['content-type']).toBe('video/mp4');
-  const mp4 = path.join(DIR, `reel-${info.project.name}.mp4`);
+  const mp4 = path.join(path.dirname(CLIP), `reel-${info.project.name}.mp4`);
   execFileSync('bash', ['-c', `cat > ${mp4}`], { input: await file.body() });
   const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp4], { encoding: 'utf8' }));
   expect(dur).toBeGreaterThan(3.5);

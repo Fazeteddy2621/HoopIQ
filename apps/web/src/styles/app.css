@@ -205,6 +205,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 .list { display: flex; flex-direction: column; }
 .list-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .list-row:last-child { border-bottom: 0; }
+.list-row > svg { width: 20px; height: 20px; flex: none; color: var(--text-3); }
 
 /* Player avatar: jersey number disc (photo support arrives with storage in Phase 4) */
 .avatar {
@@ -614,3 +615,10 @@ table.box a:hover { color: var(--accent); }
 .film-list { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
 .film-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .film-watch { margin-left: auto; font-weight: 600; }
+
+/* Public share page (/s/:token): no app chrome. */
+.share-page { min-height: 100vh; background: var(--bg); color: var(--text); }
+.share-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; font-weight: 700; border-bottom: 1px solid var(--border); }
+.share-main { max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
+.share-main .video-stage video { width: 100%; display: block; background: #000; border-radius: var(--radius); }
+.share-main [aria-current='true'] strong { color: var(--accent); }

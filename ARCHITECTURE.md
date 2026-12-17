@@ -80,8 +80,19 @@ Opaque random token in an httpOnly, SameSite=Lax cookie; only its SHA-256 is sto
 passwords. Rate limiting on login/register. No secrets in frontend code.
 
 ### 6. Same-origin deployment
-In development Vite proxies `/api` to the API. In production, serve the built web app and the API
-behind one origin (reverse proxy) so cookies stay first-party and CORS is unnecessary.
+In development Vite proxies `/api` to the API. In production the API serves the built web app
+itself when `WEB_DIST` is set (hashed assets cached for a year, `index.html`/`sw.js` revalidated,
+client routes fall back to `index.html`, unknown `/api/*` stay JSON 404s), so cookies stay
+first-party and CORS is unnecessary. The Docker image does exactly this, with the video worker embedded.
+
+### 6a. Folders and share links
+Folders are plain team-scoped groupings of clips. A share link freezes the clip ranges when it is
+made (`share_links.items`) and a worker job (`share`) renders just those ranges into one MP4 with
+the same cutter as reel export (`renderClips`). The public routes `/api/public/shares/:token[/video]`
+need no session: the unguessable token is the permission. They never expose video ids, game
+positions or the original recording, answer 404 for unknown, revoked or expired links, send
+`X-Robots-Tag: noindex`, and are rate-limited per IP. The web page `/s/:token` is rendered outside
+the signed-in app.
 
 ### 7. No placeholder screens
 Navigation only shows sections that work. New sections are added to `NAV` in
@@ -117,7 +128,10 @@ worker: store original (parts joined, size verified) → ffprobe → poster + sp
   navigation. It sends three parts at a time, retries with backoff, pauses on `offline` and
   resumes on `online`, holds a wake lock, and warns before the tab closes.
 
-### 9. HoopIQ AI (Phase 5)
+### 9. HoopIQ AI (Phase 5, on hold)
+
+All of this is off unless `AI_FEATURES=on`: the server then reports AI as switched off, and the web
+app hides the AI tab, assistant, AI reports and AI pipeline stages.
 
 ```
 coach: range + jersey colours ──▶ API: estimate, cost cap ──▶ ai_runs row + BullMQ "analyze" job

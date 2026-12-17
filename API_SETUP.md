@@ -14,6 +14,24 @@ bundled into the web app.
 The live tracker and statistics need only Postgres. Without Redis, uploads still complete and their
 jobs are saved as *Queued*; processing starts when the worker can reach Redis.
 
+## Deployment (Docker)
+
+`docker compose up --build` runs the whole prototype: one app container (web app + API + embedded
+video worker, ffmpeg included) plus Postgres 17 and Redis 7, with data in named volumes. Set these
+in a `.env` file next to `docker-compose.yml` before exposing it beyond your own network:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `POSTGRES_PASSWORD` | `hoopiq-local` | Database password. Change it for anything but a local trial |
+| `COOKIE_SECURE` | `false` | Set `true` when served over HTTPS (put a TLS proxy in front of port 3001) |
+
+Other app settings used by the image: `WEB_DIST` (serve the built web app from the API; empty =
+API only), `VIDEO_WORKER=embedded`, `VIDEO_DIR=/data/videos`, `AI_FEATURES=off`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PUBLIC_SHARE_RATE_LIMIT_PER_MIN` | 120 | Requests per IP per minute to public share links |
+
 ## Video storage and processing (Phase 4)
 
 Run the worker as its own process: `npm run worker`. It needs the same `DATABASE_URL`, `REDIS_URL`
@@ -48,7 +66,11 @@ plus small thumbnails, plus playback copies when made).
 `VIDEO_DIR/objects` together. Deleting a video removes its original, thumbnails, playback copy and
 staged parts immediately.
 
-## AI analysis, assistant and reports (Phase 5)
+## AI analysis, assistant and reports (Phase 5) — on hold
+
+AI features are **switched off** in this version. They run only with `AI_FEATURES=on` **and** a
+key; with the switch off the server reports AI as switched off and the web app hides every AI
+screen, whatever keys are set.
 
 AI is **optional**. Without a key the server reports AI as unavailable. The pages say so, every AI
 endpoint returns `503 ai_unavailable`, and nothing is made up. Statistics, notes, film breakdowns,

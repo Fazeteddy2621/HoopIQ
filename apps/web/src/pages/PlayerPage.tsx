@@ -10,6 +10,7 @@ import { PlayerForm, type PlayerFormValues } from '../components/PlayerForm.tsx'
 import { ConfirmModal } from '../components/Modal.tsx';
 import { PlayerSeasonSection, PlayerNotesSection } from '../components/PlayerSections.tsx';
 import { PlayerFilmSection, PlayerAiReportsSection } from '../components/PlayerFilm.tsx';
+import { useAiEnabled } from '../lib/ai.ts';
 
 export function PlayerPage() {
   const { id } = useParams();
@@ -20,6 +21,7 @@ export function PlayerPage() {
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<'archive' | 'delete' | null>(null);
   const canEdit = team?.role !== 'viewer';
+  const aiEnabled = useAiEnabled();
 
   const q = useQuery({ queryKey: ['player', id], queryFn: () => api<{ player: Player }>(`/players/${id}`).then((r) => r.player) });
   const refresh = (p: Player) => {
@@ -74,7 +76,7 @@ export function PlayerPage() {
 
       <PlayerSeasonSection player={p} />
       <div style={{ marginTop: 16 }}><PlayerFilmSection player={p} /></div>
-      <div style={{ marginTop: 16 }}><PlayerAiReportsSection player={p} canEdit={canEdit} /></div>
+      {aiEnabled && <div style={{ marginTop: 16 }}><PlayerAiReportsSection player={p} canEdit={canEdit} /></div>}
       <div className="grid grid-2" style={{ marginTop: 16 }}>
         <PlayerNotesSection player={p} canEdit={canEdit} />
         <section className="card">

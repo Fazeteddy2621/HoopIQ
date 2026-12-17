@@ -16,10 +16,12 @@ import { VideoTimeline, LANES, periodName, type Lane, type Marker } from '../com
 import { DeleteVideoModal, Pipeline, ProgressBar } from '../components/VideoBits.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { AiPanel } from '../components/AiReview.tsx';
+import { ClipsPanel } from '../components/VideoClips.tsx';
+import { useAiEnabled } from '../lib/ai.ts';
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
-type Tab = 'plays' | 'ai' | 'quarters' | 'notes' | 'game' | 'details';
-const TABS: Tab[] = ['plays', 'ai', 'quarters', 'notes', 'game', 'details'];
+type Tab = 'plays' | 'clips' | 'ai' | 'quarters' | 'notes' | 'game' | 'details';
+const TABS: Tab[] = ['plays', 'clips', 'ai', 'quarters', 'notes', 'game', 'details'];
 
 function laneOf(e: TimelineEvent): Lane {
   if (e.type === 'OPP_SCORE' || (e.type === 'SCORE_ADJUST' && e.team === 'opp')) return 'opp';
@@ -42,6 +44,7 @@ export function VideoPage() {
   const [now, setNow] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
+  const aiEnabled = useAiEnabled();
   const [params] = useSearchParams();
   const startAt = Number(params.get('t'));
   const [tab, setTab] = useState<Tab>(() => (TABS.includes(params.get('tab') as Tab) ? params.get('tab') as Tab : 'plays'));
@@ -184,13 +187,14 @@ export function VideoPage() {
 
         <aside className="card video-side">
           <div className="tabs" role="tablist" aria-label="Video panels">
-            {([['plays', 'Plays'], ['ai', 'AI review'], ['quarters', 'Quarters'], ['notes', 'Notes'], ['game', 'Game'], ['details', 'Details']] as const).map(([k, label]) => (
+            {([['plays', 'Plays'], ['clips', 'Clips'], ...(aiEnabled ? [['ai', 'AI review'] as const] : []), ['quarters', 'Quarters'], ['notes', 'Notes'], ['game', 'Game'], ['details', 'Details']] as const).map(([k, label]) => (
               <button key={k} role="tab" aria-selected={tab === k} aria-controls={`panel-${k}`} id={`tab-${k}`} onClick={() => setTab(k)}>{label}</button>
             ))}
           </div>
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="side-body">
             {tab === 'plays' && <PlaysPanel video={video} hasGame={!!game} events={tl?.events ?? []} outside={tl?.eventsOutsideVideo ?? 0} describe={describeEvent} onSeek={seek} onGoToGame={() => setTab('game')} regulation={regulation} />}
-            {tab === 'ai' && <AiPanel video={video} gameFinal={game?.status === 'final'} periods={periods} now={now} onSeek={seek} onPlayFrom={playFrom} canEdit={canEdit} regulation={regulation} />}
+            {tab === 'clips' && <ClipsPanel video={video} now={now} onPlayFrom={playFrom} canEdit={canEdit} />}
+            {tab === 'ai' && aiEnabled && <AiPanel video={video} gameFinal={game?.status === 'final'} periods={periods} now={now} onSeek={seek} onPlayFrom={playFrom} canEdit={canEdit} regulation={regulation} />}
             {tab === 'quarters' && <QuartersPanel key={JSON.stringify(periods)} video={video} periods={periods} breaks={tl?.breakSuggestions ?? []} now={now} onSeek={seek} canEdit={canEdit} regulation={regulation} />}
             {tab === 'notes' && <NotesPanel video={video} notes={notes} now={now} onSeek={seek} canEdit={canEdit} playerLabel={playerLabel} />}
             {tab === 'game' && <GamePanel video={video} now={now} canEdit={canEdit} />}
@@ -494,7 +498,7 @@ function DetailsPanel({ video, segmentCount, canEdit, onDeleted }: { video: Vide
         <dt>Format</dt><dd>{video.videoCodec ?? '—'}{video.audioCodec ? ` / ${video.audioCodec}` : ' · no audio'}</dd>
         <dt>Playback</dt><dd>{video.hasPlaybackCopy ? 'Browser copy (original kept)' : 'Original file'}</dd>
         <dt>Recorded</dt><dd>{video.recordedAt ? new Date(video.recordedAt).toLocaleString() : 'Not in file'}</dd>
-        <dt>Segments</dt><dd>{segmentCount} × {Math.round(((video.durationMs ?? 0) / Math.max(1, segmentCount)) / 60000) || '<1'} min, used to track AI analysis progress</dd>
+        <dt>Segments</dt><dd>{segmentCount} × {Math.round(((video.durationMs ?? 0) / Math.max(1, segmentCount)) / 60000) || '<1'} min, the recording divided for processing</dd>
       </dl>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <a className="btn btn-ghost btn-sm" href={`/api/videos/${video.id}/original`} download><Icon name="download" />Download original</a>

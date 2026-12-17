@@ -4,6 +4,8 @@ import { api } from './api.ts';
 
 export interface AiUsage { inputTokens: number; outputTokens: number; cacheReadTokens: number; requests: number; costUsd: number }
 export interface AiStatus {
+  /** AI features are shown only when the server turns them on (AI_FEATURES=on). */
+  enabled: boolean;
   configured: boolean; provider: string; model: string | null; reason: string | null;
   features: { videoAnalysis: boolean; chat: boolean; reports: boolean };
   analysis: { frameFps: number; frameWidth: number; windowFrames: number; inputPricePerMTok: number; outputPricePerMTok: number; maxRunCostUsd: number };
@@ -78,6 +80,9 @@ export interface Film {
 }
 
 export const useAiStatus = () => useQuery({ queryKey: ['ai', 'status'], queryFn: () => api<AiStatus>('/ai/status'), staleTime: 60_000 });
+
+/** True only once the server confirms AI features are switched on. While loading or on error: hidden. */
+export const useAiEnabled = () => useAiStatus().data?.enabled === true;
 
 const runActive = (a?: Analysis) => !!a?.runs.some((r) => r.status === 'queued' || r.status === 'running');
 export function useAnalysis(videoId: string | undefined) {

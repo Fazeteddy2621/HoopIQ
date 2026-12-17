@@ -36,6 +36,13 @@
       "when": 1797172899216,
       "tag": "0004_gemini_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797464728997,
+      "tag": "0005_clip_folders_shares",
+      "breakpoints": true
     }
   ]
 }

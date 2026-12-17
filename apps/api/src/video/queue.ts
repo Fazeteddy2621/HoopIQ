@@ -7,7 +7,9 @@ export interface VideoJobData { jobId: string; videoId: string }
 export interface AnalyzeJobData { runId: string }
 /** Highlight reel export (Phase 5). */
 export interface ExportJobData { reelId: string; version: number }
-export type QueueJobData = VideoJobData | AnalyzeJobData | ExportJobData;
+/** Share link render. */
+export interface ShareJobData { shareId: string }
+export type QueueJobData = VideoJobData | AnalyzeJobData | ExportJobData | ShareJobData;
 
 /** Redis connection options from REDIS_URL (redis://user:pass@host:port/db, or rediss:// for TLS). */
 export function redisConnection(url: string) {
@@ -52,6 +54,12 @@ export function createVideoQueue(config: AppConfig) {
     async enqueueExport(reelId: string, version: number) {
       await queue.add('export', { reelId, version }, {
         jobId: `reel-${reelId}-${version}`, attempts: JOB_ATTEMPTS, backoff: { type: 'exponential', delay: 5000 },
+        removeOnComplete: 1000, removeOnFail: 1000,
+      });
+    },
+    async enqueueShare(shareId: string) {
+      await queue.add('share', { shareId }, {
+        jobId: `share-${shareId}`, attempts: JOB_ATTEMPTS, backoff: { type: 'exponential', delay: 5000 },
         removeOnComplete: 1000, removeOnFail: 1000,
       });
     },

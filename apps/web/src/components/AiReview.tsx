@@ -71,7 +71,6 @@ export function AiPanel({ video, gameFinal, periods, now, onSeek, onPlayFrom, ca
         </section>
       )}
       {(events.data?.events.length ?? 0) > 0 && <TracksSection videoId={video.id} roster={events.data?.roster ?? []} onSeek={onSeek} canEdit={canEdit} />}
-      <ClipMaker video={video} now={now} canEdit={canEdit} />
       {reviewing && events.data && (
         <ConfirmEventModal e={reviewing} data={events.data} gameFinal={gameFinal} onClose={() => setReviewing(null)} onPlay={() => onPlayFrom(Math.max(0, reviewing.videoMs - REVIEW_PRE_MS))} />
       )}
@@ -375,60 +374,6 @@ function TracksSection({ videoId, roster, onSeek, canEdit }: { videoId: string; 
             </li>
           ))}
         </ol>
-      )}
-    </section>
-  );
-}
-
-/** Mark a highlight by hand around the current moment. A clip a person makes is verified. */
-function ClipMaker({ video, now, canEdit }: { video: Video; now: number; canEdit: boolean }) {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState('');
-  const [before, setBefore] = useState(6);
-  const [after, setAfter] = useState(3);
-  const [category, setCategory] = useState('offense');
-  const [playerId, setPlayerId] = useState('');
-  const events = useAiEvents(video.id, false);
-  if (!canEdit) return null;
-  const dur = video.durationMs ?? 0;
-  const startMs = Math.max(0, now - before * 1000);
-  const endMs = Math.min(dur, now + after * 1000);
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await api(`/videos/${video.id}/clips`, { body: { startMs, endMs, eventMs: now, title, category, playerId: playerId || null } });
-      await qc.invalidateQueries({ queryKey: ['clips'] });
-      toast('Clip saved to Highlights');
-      setOpen(false);
-      setTitle('');
-    } catch (err) { toast(errorMessage(err), 'error'); }
-  }
-  return (
-    <section>
-      <button className="btn btn-ghost btn-sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>Make a clip at {formatTime(now)}</button>
-      {open && (
-        <form onSubmit={save} className="card card-inset" style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-          <label className="field"><span>Clip title</span><input className="input" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <label className="field" style={{ flex: 1 }}><span>Seconds before</span><input className="input num" type="number" min={0} max={60} value={before} onChange={(e) => setBefore(Number(e.target.value))} /></label>
-            <label className="field" style={{ flex: 1 }}><span>Seconds after</span><input className="input num" type="number" min={0} max={60} value={after} onChange={(e) => setAfter(Number(e.target.value))} /></label>
-          </div>
-          <label className="field"><span>Category</span>
-            <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="offense">Offense</option><option value="defense">Defense</option><option value="hustle">Hustle</option><option value="other">Other</option>
-            </select>
-          </label>
-          <label className="field"><span>Player (optional)</span>
-            <select className="input" value={playerId} onChange={(e) => setPlayerId(e.target.value)}>
-              <option value="">Team clip</option>
-              {(events.data?.roster ?? []).map((r) => <option key={r.playerId} value={r.playerId}>#{r.jerseyNumber} {r.firstName} {r.lastName}</option>)}
-            </select>
-          </label>
-          <p className="subtle num" style={{ margin: 0 }}>{formatTime(startMs)}–{formatTime(endMs)}</p>
-          <div><button className="btn btn-primary btn-sm" disabled={endMs <= startMs}>Save clip</button></div>
-        </form>
       )}
     </section>
   );

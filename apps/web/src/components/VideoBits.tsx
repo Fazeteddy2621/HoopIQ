@@ -11,6 +11,7 @@ import {
 import { shortDate } from '../lib/stats.ts';
 import { ConfirmModal } from './Modal.tsx';
 import { Icon } from './Icon.tsx';
+import { useAiEnabled } from '../lib/ai.ts';
 
 export function ProgressBar({ value, label, tone }: { value: number; label: string; tone?: 'danger' }) {
   const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
@@ -23,13 +24,15 @@ export function ProgressBar({ value, label, tone }: { value: number; label: stri
 
 /** The spec's processing stages. AI analysis is not part of processing: a coach starts it per video (it has a cost). */
 export function Pipeline({ video, job }: { video: Pick<Video, 'status'>; job: VideoJob | null }) {
+  const aiEnabled = useAiEnabled();
+  const stages = PIPELINE.filter((p) => aiEnabled || !('ai' in p && p.ai));
   const current = pipelineStep(video, job);
-  const idx = PIPELINE.findIndex((p) => p.key === current);
+  const idx = stages.findIndex((p) => p.key === current);
   // Processing can only fail while extracting (the upload itself never creates a failed video).
   const failedAt = current === 'failed' ? 2 : -1;
   return (
     <ol className="pipeline" aria-label="Processing stages">
-      {PIPELINE.map((p, i) => {
+      {stages.map((p, i) => {
         const isAi = 'ai' in p && p.ai;
         const state = isAi ? 'na'
           : i === failedAt ? 'failed'
@@ -47,9 +50,11 @@ export function Pipeline({ video, job }: { video: Pick<Video, 'status'>; job: Vi
 }
 
 const AI_NOTE = 'Playback, thumbnails, the timeline and quarter labelling are ready. AI analysis is not run automatically: start it from the video’s AI review tab, where its cost is shown first (when AI is configured on this server).';
+const READY_NOTE = 'Ready: playback, thumbnails, the timeline, quarter labelling and clips.';
 
 /** One row in the Processing Center: an upload in this tab, an interrupted upload, or a server job. */
 export function ProcessingCard({ video, upload }: { video?: ListedVideo; upload?: ActiveUpload }) {
+  const aiEnabled = useAiEnabled();
   const toast = useToast();
   const qc = useQueryClient();
   const uploads = useUploads();
@@ -131,7 +136,7 @@ export function ProcessingCard({ video, upload }: { video?: ListedVideo; upload?
       <Pipeline video={{ status }} job={job} />
       <ProgressBar value={progress} label={`${title} progress`} tone={tone} />
       <div className={`proc-detail ${tone === 'danger' ? 'text-danger' : ''}`} role={tone === 'danger' ? 'alert' : undefined}>{detail}</div>
-      {status === 'ready' && <p className="subtle" style={{ margin: '6px 0 0' }}>{AI_NOTE}</p>}
+      {status === 'ready' && <p className="subtle" style={{ margin: '6px 0 0' }}>{aiEnabled ? AI_NOTE : READY_NOTE}</p>}
       {deleting && video && <DeleteVideoModal video={video} onClose={() => setDeleting(false)} />}
     </article>
   );

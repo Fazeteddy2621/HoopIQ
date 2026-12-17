@@ -1,11 +1,12 @@
 import { Worker, UnrecoverableError } from 'bullmq';
-import { inArray, eq } from 'drizzle-orm';
-import { videoJobs, aiRuns, highlightReels } from '../db/schema.ts';
+import { and, inArray, isNull } from 'drizzle-orm';
+import { videoJobs, aiRuns, highlightReels, shareLinks } from '../db/schema.ts';
+import { renderShare } from './share.ts';
 import { analyzeRun } from '../ai/analyze.ts';
 import { exportReel } from '../ai/reels.ts';
 import type { AiProvider } from '../ai/provider.ts';
 import { processVideo, PermanentError, type WorkerDeps } from './process.ts';
-import { VIDEO_QUEUE, JOB_ATTEMPTS, redisConnection, type VideoJobData, type AnalyzeJobData, type ExportJobData, type QueueJobData, type VideoQueue } from './queue.ts';
+import { VIDEO_QUEUE, JOB_ATTEMPTS, redisConnection, type VideoJobData, type AnalyzeJobData, type ExportJobData, type ShareJobData, type QueueJobData, type VideoQueue } from './queue.ts';
 
 /**
  * Background worker for video processing. It runs outside the request cycle (its own process via
@@ -22,6 +23,7 @@ export async function startVideoWorker(deps: WorkerDeps & { ai: AiProvider }, qu
         const d = job.data as ExportJobData;
         return await exportReel(deps, d.reelId, d.version, attempt, max);
       }
+      if (job.name === 'share') return await renderShare(deps, (job.data as ShareJobData).shareId, attempt, max);
       await processVideo(deps, (job.data as VideoJobData).jobId, attempt, max);
     } catch (e) {
       if (e instanceof PermanentError) throw new UnrecoverableError(e.message);
@@ -45,7 +47,7 @@ export async function startVideoWorker(deps: WorkerDeps & { ai: AiProvider }, qu
       log(`re-queued video job ${j.id}`);
     }
   }
-  // Same for AI runs and reel exports.
+  // Same for AI runs, reel exports and share renders.
   const runs = await deps.db.select().from(aiRuns).where(inArray(aiRuns.status, ['queued', 'running']));
   for (const r of runs) {
     const id = `ai-${r.id}-${r.attempts}`;
@@ -55,6 +57,9 @@ export async function startVideoWorker(deps: WorkerDeps & { ai: AiProvider }, qu
   for (const r of reels) {
     if (!(await queue.queue.getJob(`reel-${r.id}-${r.version}`))) await queue.enqueueExport(r.id, r.version).catch(() => {});
   }
-  void eq;
+  const shares = await deps.db.select().from(shareLinks).where(and(inArray(shareLinks.status, ['queued', 'rendering']), isNull(shareLinks.revokedAt)));
+  for (const s of shares) {
+    if (!(await queue.queue.getJob(`share-${s.id}`))) await queue.enqueueShare(s.id).catch(() => {});
+  }
   return worker;
 }

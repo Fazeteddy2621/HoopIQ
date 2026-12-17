@@ -100,7 +100,8 @@ describe('AI when not configured', () => {
     const pc = await makeClient(plain);
     const st = await pc.call('GET', '/ai/status');
     expect(st.body).toMatchObject({ configured: false, model: null, features: { videoAnalysis: false, chat: false, reports: false } });
-    expect(st.body.reason).toMatch(/ANTHROPIC_API_KEY/);
+    expect(st.body).toMatchObject({ enabled: false });
+    expect(st.body.reason).toMatch(/switched off/);
     const pt = await makeTeam(pc);
     const chat = await pc.call('POST', `/teams/${pt.id}/ai/conversations`, { message: 'How did we shoot?' });
     expect([chat.status, chat.body.error]).toEqual([503, 'ai_unavailable']);

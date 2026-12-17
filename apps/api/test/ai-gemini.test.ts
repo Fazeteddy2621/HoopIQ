@@ -104,7 +104,7 @@ describe('provider selection and estimates', async () => {
   const { config } = await import('../src/config.ts');
   const { createAiProvider, aiUnavailableReason } = await import('../src/ai/index.ts');
   const { estimateCost } = await import('../src/ai/analyze.ts');
-  const withAi = (ai: Partial<typeof config.ai>) => ({ ...config, ai: { ...config.ai, ...ai } });
+  const withAi = (ai: Partial<typeof config.ai>) => ({ ...config, ai: { ...config.ai, enabled: true, ...ai } });
 
   it('picks the configured provider and explains a missing key', () => {
     const g = withAi({ provider: 'gemini', geminiApiKey: 'k', model: 'gemini-x' });
@@ -115,6 +115,10 @@ describe('provider selection and estimates', async () => {
     expect(aiUnavailableReason(missing)).toMatch(/GEMINI_API_KEY/);
     expect(createAiProvider(withAi({ provider: 'anthropic', anthropicApiKey: 'k' })).name).toBe('anthropic');
     expect(aiUnavailableReason(withAi({ provider: 'none' }))).toMatch(/GEMINI_API_KEY or ANTHROPIC_API_KEY/);
+    // On hold: with AI_FEATURES off, no provider is used even when a key is set.
+    const off = withAi({ enabled: false, provider: 'gemini', geminiApiKey: 'k' });
+    expect(createAiProvider(off).configured).toBe(false);
+    expect(aiUnavailableReason(off)).toMatch(/switched off/);
   });
 
   it('estimates Gemini cost from its per-image token count', () => {

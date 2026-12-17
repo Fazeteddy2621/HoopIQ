@@ -23,6 +23,7 @@
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
     "@google/genai": "^3.9.0",
     "@hoopiq/shared": "^0.1.0",
     "@node-rs/argon2": "^2.2.2",

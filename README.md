@@ -7,8 +7,11 @@ A basketball statistics, live-game tracking, and video-analysis platform for coa
 the **Basketball Tracker** (rosters, live games, stats) and **HoopIQ** (video analysis, reports,
 player development).
 
-> **Status: Phase 5 (HoopIQ AI) built and tested with a scripted AI in tests. It has not yet been run against a live AI service or real game film. It needs a Google Gemini key (`GEMINI_API_KEY`, the cheaper default) or a Claude key (`ANTHROPIC_API_KEY`).** See [DEVELOPMENT.md](DEVELOPMENT.md) for the full,
-> honest checklist of what works, what's tested, and what is not built yet.
+> **Status: working prototype, AI on hold.** Stat tracking, season stats, reports, video upload and
+> playback, clips, folders, share links and reels all work without any AI service. The HoopIQ AI
+> features (play detection, assistant, AI reports) are built but switched off (`AI_FEATURES=off`)
+> until a later update; they have not been run against a live AI service. See
+> [DEVELOPMENT.md](DEVELOPMENT.md) for the full checklist of what works, what is tested, and what is not built yet.
 
 ## What works today
 
@@ -57,7 +60,7 @@ player development).
     copy only when the original won't play, and finds possible quarter breaks (black/frozen picture,
     silence). Failures retry automatically with clear errors and a Retry button.
   - **Processing Center**: filename, duration, size, stage, progress, time remaining, errors, retry,
-    resume and delete. The AI stages are marked as not available.
+    resume and delete.
   - **Library and player**: play/pause, ±5 s, speeds from 0.25× to 2×, fullscreen, timestamps,
     keyboard shortcuts, and quarter navigation. A game timeline has a lane for our scoring, opponent
     scoring, turnovers, other plays and notes, with thumbnail previews on hover; click any play to jump to it.
@@ -67,7 +70,7 @@ player development).
     Adjust by matching one play, then fine-tune by ±1 s.
   - **Timestamp notes** on the video (they also appear in Notes), download of the original, and
     secure deletion that removes every file but keeps your notes.
-- **HoopIQ AI** (Phase 5, optional: needs a Google Gemini or Claude API key, see [API_SETUP.md](API_SETUP.md)):
+- **HoopIQ AI** (Phase 5, **on hold**: hidden unless `AI_FEATURES=on`, and then needs a Google Gemini or Claude API key, see [API_SETUP.md](API_SETUP.md)):
   - **AI review tab** on each video: pick the whole video or one quarter, describe both teams'
     jerseys, and see a cost estimate before starting. Progress, cost so far, retry from where it
     stopped, and cancel are shown while it runs.
@@ -78,17 +81,41 @@ player development).
     already tracked live (no double count), reject it, or undo. **Only confirmed plays reach the
     box score**, and a final game needs explicit confirmation.
   - "Players seen" list to assign an unidentified jersey to a roster player.
-- **Highlights** (work without AI): clips from confirmed plays, hand-made clips ("Make a clip at
-  0:42"), and unconfirmed AI clips clearly marked. Reels: best, offense, defense, hustle, complete
-  game, last 5/10 games, season or custom, for a player (confirmed clips only) or the team. Reorder,
-  trim, add or remove clips, preview, then **export a real MP4** and download it.
+- **Clips** (no AI): on a video's **Clips** tab, pause on a play and save the seconds around it
+  with a title, category and (optionally) a player. Delete a clip and any reel that used it is
+  marked as changed.
+- **Folders**: group clips into folders you name ("Press break", "For families"). Add from any
+  clip, reorder, remove, rename, delete (the clips are kept).
+- **Share links**: share one clip or a whole folder with people who have no account. The server
+  renders a separate video of just those clips, so the full game recording is never shared. Links
+  expire after 1, 7 or 30 days, can be turned off at any time (the shared video is deleted), and
+  the page tells search engines not to index it. Copy, use the device's share sheet, or download.
+- **Reels**: best, offense, defense, hustle, complete game, last 5/10 games, season or custom, for a
+  player (confirmed clips only) or the team. Reorder, trim, add or remove clips, preview, then
+  **export a real MP4** and download it.
 - **Film breakdown** on each player page: shooting (makes/attempts), defense and turnovers from
   official stats, each play linked to its moment on video. Works without AI.
 - **Assistant** (needs AI): private chat about your team that answers from official stats, notes
   and confirmed plays through tools, with links to video moments it actually found. Failed answers
   are shown as failed, never invented. **AI reports** for a team, a player or a game.
 
-## Quick start
+## Run the prototype (Docker, one command)
+
+Requirements: Docker with Compose.
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:3001, create an account and a team. From an iPad or iPhone on the same
+network, open `http://<your-computer-ip>:3001`. The database, Redis and the uploaded videos are kept
+in Docker volumes, so they survive restarts (`docker compose down -v` deletes them).
+
+Before putting it on the internet: serve it over HTTPS (a TLS proxy in front of port 3001), set
+`COOKIE_SECURE=true` and a strong `POSTGRES_PASSWORD` (in a `.env` file next to
+`docker-compose.yml`).
+
+## Develop (without Docker)
 
 Requirements: Node 22+, PostgreSQL 14+, Redis 6+ and ffmpeg/ffprobe (for video).
 
@@ -116,5 +143,5 @@ npm run typecheck
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, structure, key design decisions |
 | [DATABASE.md](DATABASE.md) | Schema, constraints, statistical-integrity rules |
-| [API_SETUP.md](API_SETUP.md) | Environment variables, external services, AI cost estimates and limitations |
+| [API_SETUP.md](API_SETUP.md) | Environment variables, deployment, external services, AI cost estimates and limitations |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Workflow, phase plan, and the development checklist |

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppDeps } from '../app.ts';
 import type { DB } from '../db/client.ts';
@@ -46,9 +46,9 @@ const KIND_TITLE: Record<(typeof REEL_KINDS)[number], string> = {
   last5: 'Last 5 games', last10: 'Last 10 games', season: 'Season', custom: 'Custom reel',
 };
 
-type ClipRow = { clip: typeof highlightClips.$inferSelect; videoTitle: string; gameDate: string | null; opponent: string | null; seasonId: string | null };
+export type ClipRow = { clip: typeof highlightClips.$inferSelect; videoTitle: string; gameDate: string | null; opponent: string | null; seasonId: string | null };
 
-async function teamClips(db: DB, teamId: string, where?: ReturnType<typeof and>) {
+export async function teamClips(db: DB, teamId: string, where?: ReturnType<typeof and>) {
   const rows = await db.select({
     clip: highlightClips, videoTitle: videos.title, gameDate: games.scheduledAt, opponent: games.opponent, seasonId: games.seasonId,
   }).from(highlightClips)
@@ -59,7 +59,7 @@ async function teamClips(db: DB, teamId: string, where?: ReturnType<typeof and>)
   return rows as ClipRow[];
 }
 
-const publicClip = (r: ClipRow) => ({ ...r.clip, videoTitle: r.videoTitle, gameDate: r.gameDate, opponent: r.opponent });
+export const publicClip = (r: ClipRow) => ({ ...r.clip, videoTitle: r.videoTitle, gameDate: r.gameDate, opponent: r.opponent });
 
 /** Pick the clips for a generated reel (pure: given the team's clips, in chronological order). */
 export function pickClips(
@@ -159,7 +159,15 @@ export default async function highlightRoutes(app: FastifyInstance, { db, storag
     const { id } = parse(uuidParam, req.params);
     const clip = await clipWithAccess(user.id, id, 'coach');
     if (clip.aiEventId) throw conflict('This clip follows its AI event: reject the event to remove it');
-    await db.delete(highlightClips).where(eq(highlightClips.id, id));
+    await db.transaction(async (tx) => {
+      // Reels that used this clip change: bump their version so an earlier export is shown as out of date.
+      const used = await tx.selectDistinct({ reelId: reelItems.reelId }).from(reelItems).where(eq(reelItems.clipId, id));
+      if (used.length) {
+        await tx.update(highlightReels).set({ version: sql`${highlightReels.version} + 1`, updatedAt: new Date().toISOString() })
+          .where(inArray(highlightReels.id, used.map((u) => u.reelId)));
+      }
+      await tx.delete(highlightClips).where(eq(highlightClips.id, id));
+    });
     return { deleted: true };
   });
 

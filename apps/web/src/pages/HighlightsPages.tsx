@@ -5,11 +5,12 @@ import { api, ApiError, errorMessage } from '../lib/api.ts';
 import { useTeam } from '../lib/session.tsx';
 import { useToast } from '../lib/toast.tsx';
 import { formatTime, streamUrl } from '../lib/videos.ts';
-import { useClips, useReels, useReel, REEL_KINDS, REEL_KIND_LABEL, type Clip, type ReelKind, type ReelItem } from '../lib/ai.ts';
+import { useAiEnabled, useClips, useReels, useReel, REEL_KINDS, REEL_KIND_LABEL, type Clip, type ReelKind, type ReelItem } from '../lib/ai.ts';
 import { useGameOptions, usePlayerOptions } from './NotesPage.tsx';
 import { ConfirmModal } from '../components/Modal.tsx';
 import { ProgressBar } from '../components/VideoBits.tsx';
 import { Icon } from '../components/Icon.tsx';
+import { ClipActions, FoldersSection, SharedLinks } from '../components/ClipShare.tsx';
 
 const CATEGORY_LABEL: Record<Clip['category'], string> = { offense: 'Offense', defense: 'Defense', hustle: 'Hustle', other: 'Other' };
 const clipLink = (c: Pick<Clip, 'videoId' | 'startMs'>) => `/hoopiq/videos/${c.videoId}?t=${c.startMs}`;
@@ -19,7 +20,8 @@ export function HighlightsPage() {
   const role = team?.role;
   const reels = useReels(team?.id);
   const [filter, setFilter] = useState<'all' | 'verified' | 'unverified'>('all');
-  const clips = useClips(team?.id, filter === 'all' ? '' : `?verified=${filter === 'verified'}`);
+  const aiEnabled = useAiEnabled();
+  const clips = useClips(team?.id, filter === 'all' || !aiEnabled ? '' : `?verified=${filter === 'verified'}`);
   const players = usePlayerOptions(team?.id);
   const name = new Map(players.map((p) => [p.id, p.label]));
   const canEdit = role !== 'viewer';
@@ -53,19 +55,23 @@ export function HighlightsPage() {
         </ul>
       </section>
 
+      <FoldersSection teamId={team.id} canEdit={canEdit} />
+
       <section style={{ marginTop: 24 }} aria-labelledby="clips-h">
         <div className="card-head"><h2 id="clips-h">Clips</h2></div>
-        <p className="subtle">Clips come from plays you confirmed, clips you made on a video, and — marked “Unconfirmed” — AI suggestions nobody has reviewed yet. Player reels use confirmed clips only.</p>
-        <div className="chip-row" role="group" aria-label="Filter clips">
+        {aiEnabled
+          ? <p className="subtle">Clips come from plays you confirmed, clips you made on a video, and — marked “Unconfirmed” — AI suggestions nobody has reviewed yet. Player reels use confirmed clips only.</p>
+          : <p className="subtle">Make clips on any video’s Clips tab. Tag a player to include the clip in that player’s reels.</p>}
+        {aiEnabled && <div className="chip-row" role="group" aria-label="Filter clips">
           {(['all', 'verified', 'unverified'] as const).map((f) => (
             <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === 'all' ? 'All' : f === 'verified' ? 'Confirmed' : 'Unconfirmed'}</button>
           ))}
-        </div>
-        {clips.data?.length === 0 && <p className="muted">No clips yet. Confirm AI suggestions or make clips on the video page.</p>}
+        </div>}
+        {clips.data?.length === 0 && <p className="muted">No clips yet. Open a video and use its Clips tab to make one.</p>}
         <ul className="list" data-testid="clips">
           {clips.data?.map((c) => (
-            <li key={c.id}>
-              <Link to={clipLink(c)} className="list-row">
+            <li key={c.id} className="list-row">
+              <Link to={clipLink(c)} style={{ display: 'flex', gap: 12, alignItems: 'center', flex: 1, minWidth: 0 }}>
                 <span className="num subtle" style={{ width: 52 }}>{formatTime(c.endMs - c.startMs)}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <strong>{c.title}</strong>
@@ -73,15 +79,18 @@ export function HighlightsPage() {
                 </div>
                 {!c.verified && <span className="badge badge-warn">Unconfirmed</span>}
               </Link>
+              {canEdit && <ClipActions teamId={team.id} clip={c} />}
             </li>
           ))}
         </ul>
       </section>
+      {canEdit && <SharedLinks teamId={team.id} />}
     </div>
   );
 }
 
 function CreateReel({ teamId }: { teamId: string }) {
+  const aiEnabled = useAiEnabled();
   const players = usePlayerOptions(teamId);
   const games = useGameOptions(teamId);
   const qc = useQueryClient();
@@ -99,7 +108,7 @@ function CreateReel({ teamId }: { teamId: string }) {
     setError('');
     try {
       const r = await api<{ reel: { id: string }; omitted: number }>(`/teams/${teamId}/reels`, {
-        body: { kind, playerId: playerId || null, gameId: kind === 'complete_game' ? gameId || null : null, includeUnverified: !playerId && unverified },
+        body: { kind, playerId: playerId || null, gameId: kind === 'complete_game' ? gameId || null : null, includeUnverified: aiEnabled && !playerId && unverified },
       });
       await qc.invalidateQueries({ queryKey: ['reels'] });
       if (r.omitted) toast(`${r.omitted} more clip${r.omitted === 1 ? '' : 's'} left out to keep the reel under the length limit`);
@@ -131,7 +140,7 @@ function CreateReel({ teamId }: { teamId: string }) {
           </label>
         )}
       </div>
-      {!playerId && <label className="check"><input type="checkbox" checked={unverified} onChange={(e) => setUnverified(e.target.checked)} /> Include unconfirmed AI clips</label>}
+      {aiEnabled && !playerId && <label className="check"><input type="checkbox" checked={unverified} onChange={(e) => setUnverified(e.target.checked)} /> Include unconfirmed AI clips</label>}
       <p className="subtle" style={{ margin: 0 }}>{kind === 'custom' ? 'Starts empty — add clips yourself.' : 'Clips are picked from what is in your library; you can reorder, trim and remove them next.'}</p>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div><button className="btn btn-primary" disabled={busy}><Icon name="plus" />Create reel</button></div>

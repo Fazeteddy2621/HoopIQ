@@ -35,29 +35,9 @@ export async function exportReel(deps: ExportDeps, reelId: string, version: numb
   if (!items.length) { await set({ exportStatus: 'failed', exportError: 'The reel has no clips.' }); return; }
   const work = await mkdtemp(path.join(os.tmpdir(), 'hoopiq-reel-'));
   try {
-    const parts: string[] = [];
-    for (const [i, { item, video }] of items.entries()) {
-      const key = video.proxyKey ?? video.storageKey;
-      if (!key) throw new Error(`Video "${video.title}" is not available`);
-      const input = await storage.readerInput(key);
-      const out = path.join(work, `p${String(i).padStart(3, '0')}.mp4`);
-      const dur = (item.endMs - item.startMs) / 1000;
-      const silent = !video.audioCodec;
-      await run(config.ffmpegPath, [
-        '-hide_banner', '-loglevel', 'error', '-y',
-        '-ss', (item.startMs / 1000).toFixed(3), '-t', dur.toFixed(3), '-i', input,
-        ...(silent ? ['-f', 'lavfi', '-t', dur.toFixed(3), '-i', 'anullsrc=r=48000:cl=stereo'] : []),
-        '-map', '0:v:0', '-map', silent ? '1:a:0' : '0:a:0',
-        '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p',
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-shortest', out,
-      ]);
-      parts.push(out);
-      await set({ exportProgress: (i + 1) / (items.length + 1) });
-    }
-    const list = path.join(work, 'list.txt');
-    await writeFile(list, parts.map((p) => `file '${p}'`).join('\n'));
     const final = path.join(work, 'reel.mp4');
-    await run(config.ffmpegPath, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', final]);
+    await renderClips(deps, items.map(({ item, video }) => ({ video, startMs: item.startMs, endMs: item.endMs })), work, final,
+      (p) => set({ exportProgress: p }));
     const key = reelKey(reel.teamId, reel.id, version);
     await storage.putFile(key, final, 'video/mp4');
     const latest = await db.query.highlightReels.findFirst({ where: eq(highlightReels.id, reelId) });
@@ -72,4 +52,37 @@ export async function exportReel(deps: ExportDeps, reelId: string, version: numb
   } finally {
     await rm(work, { recursive: true, force: true });
   }
+}
+
+export interface RenderItem { video: typeof videos.$inferSelect; startMs: number; endMs: number }
+
+/**
+ * Cut each range from its stored video (playback copy if there is one), normalise to 1280x720 / 30 fps /
+ * H.264 + AAC so they join cleanly, and concatenate into `out` (fast-start MP4). Only these ranges are ever
+ * in the output. `work` is a scratch folder the caller removes.
+ */
+export async function renderClips(deps: ExportDeps, items: RenderItem[], work: string, out: string, progress: (p: number) => unknown) {
+  const { config, storage } = deps;
+  const parts: string[] = [];
+  for (const [i, { video, startMs, endMs }] of items.entries()) {
+    const key = video.proxyKey ?? video.storageKey;
+    if (!key) throw new Error(`Video "${video.title}" is not available`);
+    const input = await storage.readerInput(key);
+    const part = path.join(work, `p${String(i).padStart(3, '0')}.mp4`);
+    const dur = (endMs - startMs) / 1000;
+    const silent = !video.audioCodec;
+    await run(config.ffmpegPath, [
+      '-hide_banner', '-loglevel', 'error', '-y',
+      '-ss', (startMs / 1000).toFixed(3), '-t', dur.toFixed(3), '-i', input,
+      ...(silent ? ['-f', 'lavfi', '-t', dur.toFixed(3), '-i', 'anullsrc=r=48000:cl=stereo'] : []),
+      '-map', '0:v:0', '-map', silent ? '1:a:0' : '0:a:0',
+      '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-shortest', part,
+    ]);
+    parts.push(part);
+    await progress((i + 1) / (items.length + 1));
+  }
+  const list = path.join(work, 'list.txt');
+  await writeFile(list, parts.map((p) => `file '${p}'`).join('\n'));
+  await run(config.ffmpegPath, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out]);
 }

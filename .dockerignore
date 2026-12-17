@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+.git
+.env
+.env.*
+data
+storage
+phase4-shots
+docs
+*.log

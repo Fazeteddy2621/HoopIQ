@@ -1,4 +1,4 @@
-import { Route, Routes, Link } from 'react-router';
+import { Route, Routes, Link, useLocation } from 'react-router';
 import { useSession, useTeam, TeamProvider } from './lib/session.tsx';
 import { AppShell } from './components/AppShell.tsx';
 import { LogoMark } from './components/Logo.tsx';
@@ -21,6 +21,9 @@ import { HoopIQPage, UploadPage, ProcessingPage } from './pages/HoopIQPages.tsx'
 import { VideoPage } from './pages/VideoPage.tsx';
 import { HighlightsPage, ReelEditorPage } from './pages/HighlightsPages.tsx';
 import { AssistantPage } from './pages/AssistantPage.tsx';
+import { FolderPage } from './pages/FolderPage.tsx';
+import { SharePage } from './pages/SharePage.tsx';
+import { useAiStatus } from './lib/ai.ts';
 import { UploadProvider } from './lib/uploads.tsx';
 import { SeasonReportPage, PlayerReportPage, GameReportPage } from './pages/ReportPages.tsx';
 
@@ -57,7 +60,8 @@ function TeamGate() {
         <Route path="hoopiq/videos/:id" element={<VideoPage />} />
         <Route path="hoopiq/highlights" element={<HighlightsPage />} />
         <Route path="hoopiq/highlights/:id" element={<ReelEditorPage />} />
-        <Route path="hoopiq/assistant" element={<AssistantPage />} />
+        <Route path="hoopiq/folders/:id" element={<FolderPage />} />
+        <Route path="hoopiq/assistant" element={<AiOnly><AssistantPage /></AiOnly>} />
         <Route path="*" element={<div className="page empty"><h3>Page not found</h3><Link to="/">Go to dashboard</Link></div>} />
       </Route>
     </Routes>
@@ -65,10 +69,24 @@ function TeamGate() {
 }
 
 export function App() {
+  // Share links are public: they open without signing in and without the app around them.
+  if (useLocation().pathname.startsWith('/s/')) return <Routes><Route path="/s/:token" element={<SharePage />} /></Routes>;
+  return <SignedInApp />;
+}
+
+function SignedInApp() {
   const { user, loading } = useSession();
   useSyncEngine(!!user);
   if (loading) return <Boot />;
   if (!user) return <AuthPage />;
   // Uploads live above the routes so they continue while the coach navigates.
   return <TeamProvider key={user.id}><UploadProvider><TeamGate /></UploadProvider></TeamProvider>;
+}
+
+/** AI screens exist only when the server switches AI features on (AI_FEATURES=on). */
+function AiOnly({ children }: { children: React.ReactNode }) {
+  const status = useAiStatus();
+  if (status.isPending) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!status.data?.enabled) return <div className="page empty"><h3>Page not found</h3><Link to="/">Go to dashboard</Link></div>;
+  return <>{children}</>;
 }
