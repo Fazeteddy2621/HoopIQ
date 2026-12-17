@@ -21,6 +21,7 @@ import { HoopIQPage, UploadPage, ProcessingPage } from './pages/HoopIQPages.tsx'
 import { VideoPage } from './pages/VideoPage.tsx';
 import { HighlightsPage, ReelEditorPage } from './pages/HighlightsPages.tsx';
 import { AssistantPage } from './pages/AssistantPage.tsx';
+import { AboutPage } from './pages/AboutPage.tsx';
 import { FolderPage } from './pages/FolderPage.tsx';
 import { SharePage } from './pages/SharePage.tsx';
 import { useAiStatus } from './lib/ai.ts';
@@ -54,6 +55,7 @@ function TeamGate() {
         <Route path="stats" element={<StatsPage />} />
         <Route path="notes" element={<NotesPage />} />
         <Route path="more" element={<MorePage />} />
+        <Route path="about" element={<AboutPage />} />
         <Route path="hoopiq" element={<HoopIQPage />} />
         <Route path="hoopiq/upload" element={<UploadPage />} />
         <Route path="hoopiq/processing" element={<ProcessingPage />} />

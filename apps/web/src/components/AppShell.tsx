@@ -19,6 +19,7 @@ export const NAV: { to: string; label: string; icon: IconName; mobile: boolean }
   { to: '/notes', label: 'Notes', icon: 'notes', mobile: false },
   { to: '/hoopiq', label: 'HoopIQ Video', icon: 'hoopiq', mobile: false },
   { to: '/settings', label: 'Settings', icon: 'settings', mobile: false },
+  { to: '/about', label: 'About', icon: 'info', mobile: false },
 ];
 const MOBILE_MORE = ['/roster', '/notes', '/settings', '/more', '/hoopiq'];
 

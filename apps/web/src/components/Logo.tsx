@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import '@fontsource/exo-2/600.css';
 import '@fontsource/exo-2/700.css';
 
@@ -10,20 +11,24 @@ const SWOOSH = 'M205 556 C420 482 760 375 900 318 C1010 272 1060 222 1052 176 C1
 
 export function LogoMark({ size = 32 }: { size?: number }) {
   // `size` is the height; the mark is ~1.75:1.
+  // IDs are unique per instance: a copy hidden with display:none (e.g. the sidebar on iPhone) would
+  // otherwise own the shared gradient/masks and blank every other copy.
+  const u = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const id = (n: string) => `hq-${n}-${u}`;
   return (
     <svg className="logo-mark" viewBox="30 15 1040 595" height={size} width={Math.round((size * 1040) / 595)} aria-hidden="true">
       <defs>
-        <linearGradient id="hq-grad" x1="0" y1="0" x2="0.35" y2="1">
+        <linearGradient id={id('grad')} x1="0" y1="0" x2="0.35" y2="1">
           <stop offset="0" stopColor="#F7F7F9" />
           <stop offset="1" stopColor="#A7A7AE" />
         </linearGradient>
-        <path id="hq-swoosh" d={SWOOSH} />
-        <mask id="hq-peak-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1100" height="620">
+        <path id={id('swoosh')} d={SWOOSH} />
+        <mask id={id('peak-cut')} maskUnits="userSpaceOnUse" x="0" y="0" width="1100" height="620">
           <rect width="1100" height="620" fill="#fff" />
           <circle cx="795" cy="340" r="212" fill="#000" />
-          <use href="#hq-swoosh" fill="#000" stroke="#000" strokeWidth="36" strokeLinejoin="round" />
+          <use href={`#${id('swoosh')}`} fill="#000" stroke="#000" strokeWidth="36" strokeLinejoin="round" />
         </mask>
-        <mask id="hq-ball-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1100" height="620">
+        <mask id={id('ball-cut')} maskUnits="userSpaceOnUse" x="0" y="0" width="1100" height="620">
           <rect width="1100" height="620" fill="#fff" />
           <g fill="none" stroke="#000" strokeWidth="17" transform="rotate(-28 795 340)">
             <path d="M605 340 H985" />
@@ -31,13 +36,13 @@ export function LogoMark({ size = 32 }: { size?: number }) {
             <path d="M672 190 C735 270 735 410 672 490" />
             <path d="M918 190 C855 270 855 410 918 490" />
           </g>
-          <use href="#hq-swoosh" fill="#000" stroke="#000" strokeWidth="36" strokeLinejoin="round" />
+          <use href={`#${id('swoosh')}`} fill="#000" stroke="#000" strokeWidth="36" strokeLinejoin="round" />
         </mask>
       </defs>
-      <g className="logo-fill" fill="url(#hq-grad)">
-        <path mask="url(#hq-peak-cut)" d="M40 600 L392 52 Q412 25 446 25 L602 25 L676 146 L580 262 L497 150 L272 500 Z" />
-        <circle mask="url(#hq-ball-cut)" cx="795" cy="340" r="190" />
-        <use href="#hq-swoosh" />
+      <g className="logo-fill" fill={`url(#${id('grad')})`}>
+        <path mask={`url(#${id('peak-cut')})`} d="M40 600 L392 52 Q412 25 446 25 L602 25 L676 146 L580 262 L497 150 L272 500 Z" />
+        <circle mask={`url(#${id('ball-cut')})`} cx="795" cy="340" r="190" />
+        <use href={`#${id('swoosh')}`} />
       </g>
     </svg>
   );

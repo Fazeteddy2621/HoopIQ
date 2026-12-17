@@ -47,6 +47,7 @@ player development).
   turnover reports), team game report, player season report, player game report
 - **CSV exports**: season stats, turnovers, box score, player game log, notes
 - Dashboard: team averages, recent player performances, recent notes
+- **About** page (sidebar, or More on iPhone): about HoopIQ and its developer
 - **HoopIQ video** (Phase 4):
   - Upload full-game MP4/MOV recordings of any length (configurable limit, 32 GB by default).
     Files go up in checksummed parts with automatic retry. Uploads pause while offline and continue
@@ -70,7 +71,7 @@ player development).
     Adjust by matching one play, then fine-tune by ±1 s.
   - **Timestamp notes** on the video (they also appear in Notes), download of the original, and
     secure deletion that removes every file but keeps your notes.
-- **HoopIQ AI** (Phase 5, **on hold**: hidden unless `AI_FEATURES=on`, and then needs a Google Gemini or Claude API key, see [API_SETUP.md](API_SETUP.md)):
+- **HoopIQ AI** (Phase 5, **on hold**; the HoopIQ tab says it is coming in a future update: hidden unless `AI_FEATURES=on`, and then needs a Google Gemini or Claude API key, see [API_SETUP.md](API_SETUP.md)):
   - **AI review tab** on each video: pick the whole video or one quarter, describe both teams'
     jerseys, and see a cost estimate before starting. Progress, cost so far, retry from where it
     stopped, and cancel are shown while it runs.

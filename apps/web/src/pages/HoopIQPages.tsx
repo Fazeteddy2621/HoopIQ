@@ -196,10 +196,22 @@ function AiStatusCard() {
   // AI on hold: no AI status at all, just the way to Highlights.
   if (!s?.enabled) {
     return (
-      <div className="card" style={{ marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }} data-testid="highlights-card">
-        <div style={{ flex: 1, minWidth: 220 }}><strong>Highlights</strong> <span className="muted">Make clips on any video (Clips tab), then build and export reels.</span></div>
-        <Link className="btn btn-ghost btn-sm" to="/hoopiq/highlights">Open Highlights</Link>
-      </div>
+      <>
+        <div className="card coming-soon" style={{ marginBottom: 12 }} data-testid="ai-coming-soon">
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <strong>HoopIQ AI</strong><span className="badge badge-accent">Coming in a future update</span>
+          </div>
+          <p className="muted" style={{ margin: '8px 0 0' }}>
+            Automatic play detection from game film, player identification by jersey number, an assistant
+            for questions about your team, and AI-written player and game reports will be available in a
+            future update. Everything below works today.
+          </p>
+        </div>
+        <div className="card" style={{ marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }} data-testid="highlights-card">
+          <div style={{ flex: 1, minWidth: 220 }}><strong>Highlights</strong> <span className="muted">Make clips on any video (Clips tab), group them in folders, share them, and build and export reels.</span></div>
+          <Link className="btn btn-ghost btn-sm" to="/hoopiq/highlights">Open Highlights</Link>
+        </div>
+      </>
     );
   }
   return (

@@ -622,3 +622,12 @@ table.box a:hover { color: var(--accent); }
 .share-main { max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
 .share-main .video-stage video { width: 100%; display: block; background: #000; border-radius: var(--radius); }
 .share-main [aria-current='true'] strong { color: var(--accent); }
+
+/* About page */
+.about { max-width: 720px; }
+.about h2 { margin: 28px 0 10px; }
+.about p { line-height: 1.65; color: var(--text-2); margin: 0 0 14px; }
+.about-tagline { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); text-align: center; }
+.about-tagline strong { display: block; letter-spacing: 0.12em; color: var(--accent); font-size: 15px; }
+.about-tagline span { display: block; margin-top: 6px; color: var(--text-3); }
+.coming-soon { border-color: var(--accent-soft); }

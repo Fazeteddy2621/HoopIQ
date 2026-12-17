@@ -176,6 +176,9 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | Reels from hand-made clips, exported to MP4, without AI | ✅ | e2e `clips.spec.ts` |
 | API serves the built web app (`WEB_DIST`): app shell for `/` and client routes, cached hashed assets, JSON 404s under `/api` | ✅ | `web-serve.test.ts` |
 | Docker: `docker compose up --build` (app + Postgres 17 + Redis 7, ffmpeg in the image, volumes) | ✅ | Image built and started in this environment; browser e2e run against the container (`E2E_BASE_URL=http://localhost:3001`): roster, live game, offline, season, clips/folders/share/reel |
+| HoopIQ tab says HoopIQ AI is coming in a future update (video features stay available) | ✅ | e2e `video.spec.ts` |
+| About page (HoopIQ and the developer), in the sidebar and the iPhone More menu | ✅ | e2e `about.spec.ts` on 4 devices |
+| Logo renders in every place it appears (unique SVG ids per copy; a hidden sidebar copy no longer blanks the others on iPhone) | ✅ | Screenshot check on iPhone and desktop |
 | Hosting on the internet (domain, HTTPS) | ⬜ | Needs a host and an account chosen by the team. See API_SETUP.md → Deployment |
 
 ## Test log
@@ -203,3 +206,4 @@ Legend: ✅ done & tested · 🟡 partial · ⬜ not started
 | 2026-12-17 | Prototype: api integration (incl. `shares.test.ts`, `web-serve.test.ts`) | 92 passed |
 | 2026-12-17 | Prototype: e2e (all specs, 4 profiles, AI off) | 29 passed, 0 failed (AI spec skipped with AI off; device-specific tests skipped on other devices) |
 | 2026-12-17 | Prototype: e2e against the Docker container (desktop + iPhone: clips, game, roster, season) | 11 passed. 1 failed only because the container's sign-in rate limit (10/min per IP) blocked the 12th sign-up in a minute, which is the limiter working |
+| 2026-12-17 | About page + AI coming-soon card: e2e (all specs, 4 profiles) | 33 passed, 0 failed |

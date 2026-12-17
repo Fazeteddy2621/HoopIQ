@@ -95,6 +95,7 @@ test('upload, process, watch, label quarters, sync plays, timestamp notes, delet
 
   await openHoopIQ(page, compact);
   await expect(page.getByTestId('highlights-card')).toBeVisible(); // AI features are on hold: no AI status shown
+  await expect(page.getByTestId('ai-coming-soon')).toContainText('Coming in a future update');
   await uploadFromForm(page, GAME, 'Hawks full game');
 
   const c = card(page, 'Hawks full game');
